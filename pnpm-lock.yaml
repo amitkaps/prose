@@ -186,8 +186,8 @@ importers:
   .:
     devDependencies:
       '@amitkaps/craftz':
-        specifier: 0.32.0
-        version: 0.32.0(vite-plus@1.8.0(@types/node@26.6.11)(@vitest/ui@5.1.1)(playwright@1.63.0)(publint@0.3.25))
+        specifier: 0.33.0
+        version: 0.33.0(vite-plus@1.8.0(@types/node@26.6.11)(@vitest/ui@5.1.1)(playwright@1.63.0)(publint@0.3.25))
       '@amitkaps/markz':
         specifier: 0.10.0
         version: 0.10.0
@@ -209,8 +209,8 @@ importers:
 
 packages:
 
-  '@amitkaps/craftz@0.32.0':
-    resolution: {integrity: sha512-JlysGe60/6HLa2qDYbEJ1/znyFRSEB6d543tbNSmbWSEa6rMNcLW0kf4rmgzNfJ0bWY3mM2mKY+TS/cl7MBvRA==}
+  '@amitkaps/craftz@0.33.0':
+    resolution: {integrity: sha512-dxwyhFOafm5Gi4e1zBs+ZE7nAAYxVcBmd/iv/RN8VPBVheMlV9fl13S+OonlOn+Dwz6n0OmMJ6RmV6hPnrgIhw==}
     engines: {node: '>=26.13.1'}
     hasBin: true
     peerDependencies:
@@ -1191,7 +1191,7 @@ packages:
 
 snapshots:
 
-  '@amitkaps/craftz@0.32.0(vite-plus@1.8.0(@types/node@26.6.11)(@vitest/ui@5.1.1)(playwright@1.63.0)(publint@0.3.25))':
+  '@amitkaps/craftz@0.33.0(vite-plus@1.8.0(@types/node@26.6.11)(@vitest/ui@5.1.1)(playwright@1.63.0)(publint@0.3.25))':
     dependencies:
       vite-plus: 1.8.0(@types/node@26.6.11)(@vitest/ui@5.1.1)(playwright@1.63.0)(publint@0.3.25)
 
