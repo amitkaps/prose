@@ -156,8 +156,7 @@ export function binaryBody(node: TreeNode): string {
  * reader can't fix the text.
  *
  * It comes after the text, so it never moves it. Each line links to its place in the editor, and
- * the page reloads with the list redone when the file is saved. Advice on style never shows here,
- * since a page is for reading ([style.ts](style.ts)).
+ * the page reloads with the list redone when the file is saved.
  *
  * A file `.gitattributes` leaves out says so in the same place. With no notice it would look
  * clean, when it was never checked.

@@ -19,7 +19,7 @@ Prose is a convention and a read-only command with five jobs. Each part below sa
 A comment whose first token is `@prose` explains the code below it, in Markdown. It works in the languages [writing.md](writing.md#in-each-language) lists, and every Markdown file in the repository is prose too.
 
 - **Beside the code.** The explanation sits in the code it explains, so a diff that changes one without the other shows it.
-- **Summaries first.** A summary is the first paragraph of a file, folder, prose block or doc, after its title. `prose check` warns when a file's summary has no title, and `prose style` when it runs past about three lines. Together the summaries are the map of the project. Three plain lines are a map, but three packed sentences are a chore, so the [agent rules](usage.md#for-agents) limit both length and density.
+- **Summaries first.** A summary is the first paragraph of a file, folder, prose block or doc, after its title. `prose check` warns when a file's summary has no title, or runs past 60 words. Together the summaries are the map of the project. A few plain lines are a map, but packed sentences are a chore, so the [agent rules](usage.md#for-agents) limit both length and density.
 - **One marker.** The convention has `@prose` and nothing else, and a Markdown heading is all the structure a comment needs. A `@todo`, `@decision` or `@note` marker would be one more thing to keep in sync. Decisions go into the prose they change.
 
 **Evidence.** In a sample of 40 sections across four repositories, no claim that could be checked had drifted ([lessons](lessons.md#measure-before-changing)). That's encouraging, but too small a sample to show prose reliably stays true. Agents are told to keep it current, so it shows the habit holds, not that the prose helps them.
@@ -36,11 +36,11 @@ A rule is a list item in a doc that opens with its id, like [`summary-first`](us
 
 **Evidence.** A rule stated in three places drifted, and a rule in a doc that drives its check didn't ([lessons](lessons.md#dont-repeat-yourself)). Linking each code to its rule found five rules nobody had written. craftz, markz and pagez now print their rules the same way.
 
-### Advice on style
+### How the text reads
 
-[`prose style`](usage.md#style) gives advice on sentences that are long, summaries that run on, and semicolons, colons and parentheses that join two ideas. It always passes, so it's advice, not a check. Each suggestion is tried on real repositories and narrowed until it's rarely wrong, since wrong advice teaches agents to ignore all of it.
+`prose check` [warns](usage.md#how-the-text-reads) about sentences that are long, summaries and tasks that run on, and semicolons, colons and parentheses that join two ideas. Each warning is tried on real repositories and narrowed until it's rarely wrong, since a wrong one has an agent rewrite a good sentence.
 
-**Evidence.** The colon advice first flagged every colon, and most of those read fine. It now fires only when a clause follows ([lessons](lessons.md#silence-is-the-failure)).
+**Evidence.** The colon warning first flagged every colon, and most of those read fine. It now fires only when a clause follows. These were advice from `prose style` once, which always passed, and agents passed over 390 of them in one repository ([lessons](lessons.md#silence-is-the-failure)).
 
 ### The outline
 

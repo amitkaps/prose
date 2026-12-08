@@ -73,10 +73,11 @@ The rule is [Have a way to verify](https://craftz.amitkaps.com/docs/rules.md#hav
 
 ## Silence is the failure
 
-The rule is [Silence is the failure](https://craftz.amitkaps.com/docs/rules.md#silence-is-the-failure). `prose check` runs in CI, and both commands say how many files `.gitattributes` left out.
+The rule is [Silence is the failure](https://craftz.amitkaps.com/docs/rules.md#silence-is-the-failure). `prose check` runs in CI, and says how many files `.gitattributes` left out.
 
-- **Advice that's wrong teaches agents to ignore it.** `prose style` first flagged every colon that might join two ideas, and most opened a list and read fine. A wrong suggestion has an agent rewrite a good sentence, and pass over the rest. Flag only what a rewrite would improve, which took colons from 316 suggestions to 49 ([usage](usage.md#style)).
-- **A way to leave text out is a way to hide it.** 183 of pagez's 191 warnings were test pages and snapshots, which `.gitattributes` now leaves out. So both commands count what they left out, and the agent rules forbid it to quiet a warning ([usage](usage.md#for-agents)).
+- **Advice that's wrong teaches agents to ignore it.** `prose style` first flagged every colon that might join two ideas, and most opened a list and read fine. A wrong suggestion has an agent rewrite a good sentence, and pass over the rest. Flag only what a rewrite would improve, which took colons from 316 suggestions to 49 ([usage](usage.md#how-the-text-reads)).
+- **Advice that always passes gets passed over.** `prose style` passed whatever it found, and agents moved on. Four repositories had no suggestions left, but a private one held 390, on 229 long sentences, 151 long summaries and 10 joining colons. Every one was on a line written after its `AGENTS.md` said to run `style`. So `check` fails on them now. A summary limit of 40 words would have flagged about 1,085 texts, and 60 words flags 152, so 60 is the limit for summaries and tasks.
+- **A way to leave text out is a way to hide it.** 183 of pagez's 191 warnings were test pages and snapshots, which `.gitattributes` now leaves out. So `check` counts what it left out, and the agent rules forbid it to quiet a warning ([usage](usage.md#for-agents)).
 - **A rule held to its doc still went quiet.** The repository that kept the rules before craftz held its doc to its checks by id. When its ids moved from dots to kebab case, its survey still picked rules by the dotted prefix, so every check stopped running and every repository passed. Hold the doc to the rules, and the rules to what runs them.
 
 ## Keeping prose true

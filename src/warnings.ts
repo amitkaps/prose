@@ -8,16 +8,18 @@
  * Each has a stable code, its place, what's wrong, and what to write instead
  * ([usage](../docs/usage.md#warnings)).
  *
+ * prose adds its own on how the text reads too, its sentences, summaries and tasks
+ * ([style.ts](style.ts)).
+ *
  * `prose build` prints them, `prose check` fails on them, and `prose .` lists a page's own at its
  * foot ([cli.ts](cli.ts)). The text is parsed again for them, apart from rendering, so a page is
- * rendered the same whether or not anyone asks. Advice on style isn't a warning, and only
- * `prose style` gives it ([style.ts](style.ts)).
+ * rendered the same whether or not anyone asks.
  */
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse, type Document, type WarningCode as MarkzCode } from "@amitkaps/markz";
-import { finding, type Level } from "@amitkaps/markz/rules";
+import { finding } from "@amitkaps/markz/rules";
 import { docsNav } from "./nav.js";
 import type { ProseComment } from "./parser.js";
 import {
@@ -29,6 +31,7 @@ import {
   type PresenceCode,
 } from "./presence.js";
 import { STRUCTURE_CODES, structureWarnings, type StructureCode } from "./structure.js";
+import { STYLE_CODES, textStyle, type StyleCode } from "./style.js";
 import { extensionOf, fileToNode, isSource } from "./tree.js";
 
 /** prose's other codes, about the docs in the bar and the build. */
@@ -39,12 +42,13 @@ const OTHER_CODES = ["nav-missing", "uncommitted-changes", "unignored-build"] as
 export const PROSE_CODES: readonly ProseCode[] = [
   ...STRUCTURE_CODES,
   ...PRESENCE_CODES,
+  ...STYLE_CODES,
   ...OTHER_CODES,
 ];
-export type ProseCode = StructureCode | PresenceCode | (typeof OTHER_CODES)[number];
+export type ProseCode = StructureCode | PresenceCode | StyleCode | (typeof OTHER_CODES)[number];
 export type WarningCode = MarkzCode | ProseCode;
 
-/** A finding in a file. `prose style` gives its advice in the same shape, with its own codes. */
+/** A finding in a file. */
 export interface Warning<Code extends string = WarningCode> {
   code: Code;
   message: string;
@@ -59,9 +63,9 @@ export interface Warning<Code extends string = WarningCode> {
 /** `prose: warning: docs/x.md:3:5: reference-link: reference link; write inline links`, one
  *  finding a line, as a compiler writes it, so an editor's terminal links the place. The line is
  *  markz's, so every tool built on it prints the same. */
-export function formatWarning(w: Warning<string>, level: Level = "warning"): string {
+export function formatWarning(w: Warning<string>): string {
   const { path: file, ...rest } = w;
-  return finding({ tool: "prose", level, file, ...rest });
+  return finding({ tool: "prose", level: "warning", file, ...rest });
 }
 
 /** The 1-based line and column of `offset` in `text`. */
@@ -77,7 +81,7 @@ export type Found<Code extends string = WarningCode> = Omit<
   "path" | "line" | "column"
 > & { start: number };
 
-/** What to look for in a parsed text: markz's warnings, or `prose style`'s advice. */
+/** What to look for in a parsed text: markz's warnings, or how it reads. */
 export type Finder<Code extends string> = (doc: Document) => Found<Code>[];
 
 /** What markz can't read in a text. */
@@ -189,6 +193,7 @@ export function fileWarnings(root: string, path: string, run: Run): Warning[] {
   return [
     ...noProse(root, path),
     ...findInFile(root, path, markzFindings),
+    ...findInFile(root, path, textStyle),
     ...structureWarnings(root, path, run.files, run.folders, run.ids, run.stated),
     ...undocumentedExports(path, run.shipped, root),
   ].sort((a, b) => (a.line ?? 0) - (b.line ?? 0) || (a.column ?? 0) - (b.column ?? 0));

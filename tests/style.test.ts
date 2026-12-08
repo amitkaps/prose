@@ -2,9 +2,9 @@
  * # Style tests
  *
  * Where a text's style breaks the plain-sentence rules, and the forms that look like a break but
- * aren't, like a list item's label, an abbreviation or a short gloss. A task gets advice when it's
- * ticked or long. Then the advice on a repository's files, at each one's own line, leaving out
- * what isn't checked.
+ * aren't, like a list item's label, an abbreviation or a short gloss. A task is flagged when it's
+ * ticked or long. Then the findings among a repository's warnings, at each file's own line,
+ * leaving out what isn't checked.
  */
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -12,14 +12,15 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parse } from "@amitkaps/markz";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
-import { styleAdvice, textStyle } from "../src/style.js";
+import { textStyle } from "../src/style.js";
 import { projectFiles } from "../src/tree.js";
+import { contentWarnings } from "../src/warnings.js";
 
 const codes = (text: string) => textStyle(parse(text)).map((n) => n.code);
 const words = (n: number) => Array.from({ length: n }, () => "word").join(" ");
 
 describe("textStyle", () => {
-  it("notes a first paragraph past about three lines, and only the first", () => {
+  it("notes a first paragraph over 60 words, and only the first", () => {
     expect(codes(`# A\n\n${words(30)}. ${words(31)}.\n`)).toEqual(["long-summary"]);
     expect(codes(`# A\n\nShort.\n\n${words(30)}. ${words(31)}.\n`)).toEqual([]);
     expect(codes(`- ${words(30)}. ${words(31)}.\n`)).toEqual([]);
@@ -90,8 +91,9 @@ describe("textStyle", () => {
     expect(codes("- Done, with no checkbox.\n")).toEqual([]);
   });
 
-  it("notes an open task over 80 words of its own, not counting its sub-tasks", () => {
-    const ten = Array.from({ length: 8 }, () => "Ten words in a sentence that says what is left.");
+  // A task is read as a list item, as a summary is, so both hold the same 60 words.
+  it("notes an open task over 60 words of its own, not counting its sub-tasks", () => {
+    const ten = Array.from({ length: 6 }, () => "Ten words in a sentence that says what is left.");
     expect(codes(`- [ ] ${ten.join(" ")} More.\n`)).toEqual(["long-task"]);
     expect(codes(`- [ ] ${ten.join(" ")}\n  - [ ] ${ten.join(" ")}\n`)).toEqual([]);
     expect(codes(`- [x] ${ten.join(" ")} More.\n`)).toEqual(["ticked-task"]);
@@ -103,7 +105,7 @@ describe("textStyle", () => {
   });
 });
 
-describe("styleAdvice", () => {
+describe("style among the warnings", () => {
   let root: string;
   beforeAll(() => {
     root = mkdtempSync(join(tmpdir(), "prose-style-"));
@@ -121,8 +123,13 @@ describe("styleAdvice", () => {
   });
   afterAll(() => rmSync(root, { recursive: true, force: true }));
 
-  it("places advice at the file's own line and column, and skips files .gitattributes marks prose-unchecked", () => {
-    expect(styleAdvice(root, projectFiles(root))).toMatchObject([
+  // Advice that never failed was left: a private repository held 390 suggestions, every one on
+  // a line written after its agents were told to take them.
+  it("is a warning prose check fails on, at the file's own line and column, and skips files .gitattributes marks prose-unchecked", () => {
+    const style = contentWarnings(root, projectFiles(root)).filter((w) =>
+      w.code.startsWith("joining-"),
+    );
+    expect(style).toMatchObject([
       { path: "README.md", code: "joining-semicolon", line: 3, column: 9 },
       { path: "src/a.ts", code: "joining-semicolon", line: 4, column: 12 },
     ]);

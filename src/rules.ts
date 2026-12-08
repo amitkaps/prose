@@ -33,8 +33,11 @@ import usage from "../docs/usage.md?built";
 
 const SITE = "https://prose.amitkaps.com/docs/usage.md";
 
-/** The level of each table's codes: `check`'s warnings, and `style`'s notes. */
-const LEVELS: Record<string, Code["level"]> = { Warnings: "warning", "Advice on style": "note" };
+/** The sections whose tables hold `check`'s codes, each a warning. */
+const LEVELS: Record<string, Code["level"]> = {
+  Warnings: "warning",
+  "How the text reads": "warning",
+};
 
 /** prose's rules and codes, from a usage doc. Each code row's link to its rule is added to that
  *  rule's links, so `codesOf` finds it. */
