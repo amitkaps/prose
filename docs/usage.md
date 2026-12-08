@@ -111,48 +111,34 @@ tests/fixtures/** prose-unchecked
 
 `linguist-vendored` and `linguist-generated` leave a file out too, as GitHub reads them. They also hide it from the repository's languages on GitHub. So `linguist-vendored` suits copied-in code, and `linguist-generated` a test's build snapshot, whose diff GitHub then folds. Neither suits a repository's own tests.
 
-## Advice on style
+## How the text reads
 
-- [`prose style [<path> ...] [--since <ref>]`]{#style}: gives advice on how the files you name read, and always passes.
-
-```sh
-prose style docs/usage.md src/store.ts   # advice on the files you just wrote
-prose style docs                         # a folder
-prose style --since origin/main          # the files a branch changed
-```
-
-`prose style` gives advice on how the files you name read, against [the agent rules](#for-agents). It prints one suggestion a line, like a warning, and always passes. With no path, it reads every file. It ends with how many files it read, and counts its suggestions by code, as `prose check` does.
-
-`--since <ref>` reads only the files changed since the branch left `<ref>`, committed or not, among the paths named. So CI can give a pull request advice on what it changed, whichever tool opened it. In GitHub Actions, each suggestion is also printed as a notice, which GitHub shows on the pull request.
+`prose check` also warns where the text breaks [the agent rules](#for-agents) on how it reads. It finds a long summary, sentence or task, two ideas joined into one sentence, an aside in a parenthesis, and a task that's done. They're warnings like any other, so `check` fails on them, `prose build` prints them and a local page lists them at its foot.
 
 ```text
-prose: note: docs/usage.md:20:31: joining-semicolon: semicolon joining two ideas; write two sentences
-prose: note: docs/usage.md:41:12: joining-semicolon: semicolon joining two ideas; write two sentences
-prose: note: src/store.ts:9:24: joining-colon: colon joining two ideas; write two sentences
-prose: by code: joining-semicolon 2, joining-colon 1
-prose: `prose rules <code>` says what a code asks for
-prose: 3 suggestions in 2 files, of 12 files read
+prose: warning: docs/usage.md:20:31: joining-semicolon: semicolon joining two ideas; write two sentences
+prose: warning: src/store.ts:9:24: joining-colon: colon joining two ideas; write two sentences
 ```
 
-It's for the writer of a file, right after writing it. So it isn't part of `prose check` and never shows on a page. A count of words is only a guess at what's hard to read. As a failure, or on every file, it would teach an agent to dodge the count. In CI it reads only what the pull request changed, and passes.
+They were advice once, from `prose style`, which always passed. A count of words seemed too rough to fail on, since an agent might cram a sentence to pass it. But agents passed over the advice instead. One repository held 390 suggestions, every one on a line written after its agents were told to take them ([lessons](lessons.md#silence-is-the-failure)). A summary or a task passes only once its detail moves where the rule says. A long sentence's easy dodge, a semicolon or a colon, is flagged too.
 
-It's conservative, so a suggestion is worth taking. It flags only what it's confident a rewrite would improve, and lets a form that's often fine pass, even when some of that form joins two ideas. A wrong suggestion would have an agent rewrite a good sentence, and learn to pass over the rest. A miss costs less, since [the agent rules](#for-agents) still say how to write. So fix what it finds, and rewrite to help the reader, not to make a suggestion go away.
+It's conservative, so a warning is worth a rewrite. It flags only what it's confident a rewrite would improve, and lets a form that's often fine pass, even when some of that form joins two ideas. A wrong warning would have an agent rewrite a good sentence. A miss costs less, since the agent rules still say how to write. So rewrite to help the reader, not to make a warning go away.
 
 | Code | When | Write instead | Rule |
 | --- | --- | --- | --- |
-| [`long-summary`]{#long-summary} | a text's first paragraph is over 60 words, about four lines | a summary of about three lines, with detail below it | [Summary first](#summary-first) |
-| [`long-sentence`]{#long-sentence} | a sentence is over 35 words | one idea a sentence, in about 25 words | [Plain sentences](#plain-sentences) |
+| [`long-summary`]{#long-summary} | a text's first paragraph is over 60 words | a summary of 60 words at most, with detail below it | [Summary first](#summary-first) |
+| [`long-sentence`]{#long-sentence} | a sentence is over 35 words | one idea a sentence, in 35 words at most | [Plain sentences](#plain-sentences) |
 | [`joining-semicolon`]{#joining-semicolon} | a semicolon joins two ideas | two sentences | [Plain sentences](#plain-sentences) |
 | [`joining-colon`]{#joining-colon} | a colon joins two ideas, with a clause after it that a subject or verb opens | two sentences | [Plain sentences](#plain-sentences) |
 | [`parenthetical-aside`]{#parenthetical-aside} | a parenthesis holds an aside, not a link, an example or a gloss of a few words | its own sentence, or cut it | [Plain sentences](#plain-sentences) |
 | [`ticked-task`]{#ticked-task} | a task is ticked, `- [x]`, with no open task under it | what it built in the doc that states it, and remove the task | [Current plan](#current-plan) |
-| [`long-task`]{#long-task} | an open task is over 80 words | what's left, with a link to where its design lives | [Current plan](#current-plan) |
+| [`long-task`]{#long-task} | an open task is over 60 words | what's left, with a link to where its design lives | [Current plan](#current-plan) |
 
-Only paragraphs and tasks are read. A task is a list item with a checkbox, in any file, and only its own paragraphs count, not the tasks under it. Headings, code, tables and metadata aren't sentences. A file that `.gitattributes` marks `prose-unchecked` gets no advice, as it gets no warnings ([warnings](#warnings)).
+Only paragraphs and tasks are read. A task is a list item with a checkbox, in any file, and only its own paragraphs count, not the tasks under it. Headings, code, tables and metadata aren't sentences. A file that `.gitattributes` marks `prose-unchecked` isn't read for these either ([warnings](#warnings)).
 
-A colon gets a suggestion only when a clause plainly follows it. That means a subject like "it", "they" or "there" opens what follows, or a verb like "is", "doesn't" or "keeps" comes within its first four words. A verb after "that" or "what" belongs to an inner clause, and doesn't count. So `It never throws: syntax markz doesn't accept stays text` gets one. A list like `three settings: the cooldown, allowBuilds and the override` doesn't, and nor does an explanation like `How it's built: the tree it produces`. Some colons that join two clauses pass too, and that's the cost of being conservative.
+A colon is flagged only when a clause plainly follows it. That means a subject like "it", "they" or "there" opens what follows, or a verb like "is", "doesn't" or "keeps" comes within its first four words. A verb after "that" or "what" belongs to an inner clause, and doesn't count. So `It never throws: syntax markz doesn't accept stays text` is flagged. A list like `three settings: the cooldown, allowBuilds and the override` doesn't, and nor does an explanation like `How it's built: the tree it produces`. Some colons that join two clauses pass too, and that's the cost of being conservative.
 
-Other forms look like a joined idea or an aside but aren't, so they get no suggestion.
+Other forms look like a joined idea or an aside but aren't, so they aren't flagged.
 
 - **A label.** A colon labels a list item, as in `- [a.ts](a.ts): what it does` or `- **spec**: its text`.
 - **A list of clauses.** Semicolons separate items with commas of their own, when a sentence has two or more, or "and" follows one.
@@ -176,12 +162,16 @@ The outline is the repository as a tree, with the first paragraph of each file's
 
 ```sh
 pnpm prose help        # every command, with how it's run
-pnpm prose help style  # what one does, from this page
+pnpm prose help check  # what one does, from this page
 ```
 
 `prose rules` is for an agent, as [For agents](#for-agents) says.
 
 In a terminal, `help` and `rules` show their Markdown in colour, without its marks, and wrap it to the window. Anywhere else, like a pipe, an agent's shell or with `NO_COLOR` set, they print the Markdown as it is.
+
+## Retired commands
+
+- [`prose style`]{#style}: retired, since `prose check` fails on what it found. It prints where it went and passes, so a CI step that still runs it doesn't break.
 
 ## For agents
 
@@ -193,7 +183,7 @@ pnpm prose rules joining-colon  # what one code asks for
 pnpm prose rules markz          # all of markz's rules
 ```
 
-The rules fall in four groups: where prose goes, how it reads, what it says, and keeping it true. Each rule has a name, and each code in [warnings](#warnings) and [style](#style) names the rule it serves. So `prose rules` prints each rule with the codes that check it, and a test holds the two to each other. A code can't ship without a rule to say what to write, though most rules are about meaning and no code checks them. After prose's rules, it prints markz's for the syntax an agent writes on purpose, like an id span or an element. markz's other rules say what not to write, and `check` names each slip with what to write instead, so `prose rules markz` prints them only when asked. Each markz code serves one of markz's rules. The codes about a build, `uncommitted-changes` and `unignored-build`, serve none, since they aren't about the writing.
+The rules fall in four groups: where prose goes, how it reads, what it says, and keeping it true. Each rule has a name, and each code in [warnings](#warnings) and [how the text reads](#how-the-text-reads) names the rule it serves. So `prose rules` prints each rule with the codes that check it, and a test holds the two to each other. A code can't ship without a rule to say what to write, though most rules are about meaning and no code checks them. After prose's rules, it prints markz's for the syntax an agent writes on purpose, like an id span or an element. markz's other rules say what not to write, and `check` names each slip with what to write instead, so `prose rules markz` prints them only when asked. Each markz code serves one of markz's rules. The codes about a build, `uncommitted-changes` and `unignored-build`, serve none, since they aren't about the writing.
 
 ### Where prose goes
 
@@ -203,8 +193,8 @@ The rules fall in four groups: where prose goes, how it reads, what it says, and
 
 ### How it reads
 
-- [**Summary first.**]{#summary-first} Every prose comment, README and doc begins with a short first paragraph, its summary for the human, in about three lines. A file's summary opens with a heading, its title. The paragraph says what the file or section means, not what its code does. Detail goes below it. When a change alters a file's role, rewrite that paragraph in the same change.
-- [**Plain sentences.**]{#plain-sentences} Write plain sentences. Each one holds one idea, in about 25 words at most, in the active voice with a named subject. If a point doesn't fit, give it its own sentence or cut it. Don't join ideas with semicolons or colons, and keep parentheses for links and examples. Use one term for each concept, the one the docs already use.
+- [**Summary first.**]{#summary-first} Every prose comment, README and doc begins with a short first paragraph, its summary for the human, in 60 words at most. A file's summary opens with a heading, its title. The paragraph says what the file or section means, not what its code does. Detail goes below it. When a change alters a file's role, rewrite that paragraph in the same change.
+- [**Plain sentences.**]{#plain-sentences} Write plain sentences. Each one holds one idea, in 35 words at most, in the active voice with a named subject. If a point doesn't fit, give it its own sentence or cut it. Don't join ideas with semicolons or colons, and keep parentheses for links and examples. Use one term for each concept, the one the docs already use.
 - [**markz's Markdown.**]{#markz-markdown} Prose goes in `@prose` comments, written in [markz's Markdown](https://markz.amitkaps.com/docs/usage.md#for-agents), whose syntax for ids, attributes and elements `prose rules` prints after these. `@prose` and the comment's close each sit on their own line, and headings step down one level at a time. Ordinary comments stay for code-level notes.
 
 ### What it says
@@ -218,5 +208,5 @@ The rules fall in four groups: where prose goes, how it reads, what it says, and
 
 - [**Kept current.**]{#kept-current} Keep prose current in the same change as the code. Rewrite it where it has drifted, and don't append. A change that only tunes code, with the same behaviour and the same stated costs, needn't touch prose.
 - [**Current plan.**]{#current-plan} If the project keeps a plan, keep it current. What's next comes first, in order, then what works now, one line for each thing it does. Rewrite it in place, and don't add to it with each release. A task, `- [ ]`, says what's left in a few lines, and links the doc where its design and rules live. A piece of it is a sub-task. A done task leaves, and what it built goes in the doc that states it.
-- [**After writing.**]{#after-writing} After writing prose, run `prose style` on the files you changed. Rewrite where a suggestion helps the reader, and leave it where it doesn't. Never split or reword a sentence only to make a suggestion go away.
+- [**After writing.**]{#after-writing} After writing prose, run `prose check`. Where it warns about how the text reads, rewrite for the reader. Move the detail where the rule says, or give the idea its own sentence. Never reword only to make a warning go away.
 - [**No quieting.**]{#no-quieting} Never mark a file `prose-unchecked` in `.gitattributes` to quiet a warning. Fix the text. `prose-unchecked` is for files that are wrong on purpose, like fixtures.

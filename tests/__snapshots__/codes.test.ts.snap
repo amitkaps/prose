@@ -11,9 +11,9 @@ exports[`prose's rules print as they did 1`] = `
 
 ## How it reads
 
-- **Summary first.** Every prose comment, README and doc begins with a short first paragraph, its summary for the human, in about three lines. A file's summary opens with a heading, its title. The paragraph says what the file or section means, not what its code does. Detail goes below it. When a change alters a file's role, rewrite that paragraph in the same change.
+- **Summary first.** Every prose comment, README and doc begins with a short first paragraph, its summary for the human, in 60 words at most. A file's summary opens with a heading, its title. The paragraph says what the file or section means, not what its code does. Detail goes below it. When a change alters a file's role, rewrite that paragraph in the same change.
   Checked by \`untitled-summary\` and \`long-summary\`.
-- **Plain sentences.** Write plain sentences. Each one holds one idea, in about 25 words at most, in the active voice with a named subject. If a point doesn't fit, give it its own sentence or cut it. Don't join ideas with semicolons or colons, and keep parentheses for links and examples. Use one term for each concept, the one the docs already use.
+- **Plain sentences.** Write plain sentences. Each one holds one idea, in 35 words at most, in the active voice with a named subject. If a point doesn't fit, give it its own sentence or cut it. Don't join ideas with semicolons or colons, and keep parentheses for links and examples. Use one term for each concept, the one the docs already use.
   Checked by \`long-sentence\`, \`joining-semicolon\`, \`joining-colon\` and \`parenthetical-aside\`.
 - **markz's Markdown.** Prose goes in \`@prose\` comments, written in [markz's Markdown](https://markz.amitkaps.com/docs/usage.md#for-agents), whose syntax for ids, attributes and elements \`prose rules\` prints after these. \`@prose\` and the comment's close each sit on their own line, and headings step down one level at a time. Ordinary comments stay for code-level notes.
   Checked by \`heading-skip\` and \`marker-line\`.
@@ -32,7 +32,7 @@ exports[`prose's rules print as they did 1`] = `
 - **Kept current.** Keep prose current in the same change as the code. Rewrite it where it has drifted, and don't append. A change that only tunes code, with the same behaviour and the same stated costs, needn't touch prose.
 - **Current plan.** If the project keeps a plan, keep it current. What's next comes first, in order, then what works now, one line for each thing it does. Rewrite it in place, and don't add to it with each release. A task, \`- [ ]\`, says what's left in a few lines, and links the doc where its design and rules live. A piece of it is a sub-task. A done task leaves, and what it built goes in the doc that states it.
   Checked by \`ticked-task\` and \`long-task\`.
-- **After writing.** After writing prose, run \`prose style\` on the files you changed. Rewrite where a suggestion helps the reader, and leave it where it doesn't. Never split or reword a sentence only to make a suggestion go away.
+- **After writing.** After writing prose, run \`prose check\`. Where it warns about how the text reads, rewrite for the reader. Move the detail where the rule says, or give the idea its own sentence. Never reword only to make a warning go away.
 - **No quieting.** Never mark a file \`prose-unchecked\` in \`.gitattributes\` to quiet a warning. Fix the text. \`prose-unchecked\` is for files that are wrong on purpose, like fixtures.
 "
 `;

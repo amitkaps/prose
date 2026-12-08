@@ -41,19 +41,19 @@ function stated(id: string): string[] {
   );
 }
 
-test("the warnings table states every code prose check prints, and only those", () => {
-  expect(stated("warnings").sort()).toEqual([...PROSE_CODES].sort());
+test("the warnings table states every code prose check prints but style's, and only those", () => {
+  const style = new Set<string>(STYLE_CODES);
+  expect(stated("warnings").sort()).toEqual(PROSE_CODES.filter((c) => !style.has(c)).sort());
 });
 
-test("the style table states every code prose style prints, and only those", () => {
-  expect(stated("advice-on-style").sort()).toEqual([...STYLE_CODES].sort());
+test("the table on how the text reads states every style code, and only those", () => {
+  expect(stated("how-the-text-reads").sort()).toEqual([...STYLE_CODES].sort());
 });
 
 test("prose rules reads every code's row, with its level, from the doc as it is", () => {
   const level = (code: string) => prose.codes.find((c) => c.code === code)?.level;
-  expect(prose.codes.map((c) => c.code).sort()).toEqual([...PROSE_CODES, ...STYLE_CODES].sort());
+  expect(prose.codes.map((c) => c.code).sort()).toEqual([...PROSE_CODES].sort());
   expect(PROSE_CODES.map(level).every((l) => l === "warning")).toBe(true);
-  expect(STYLE_CODES.map(level).every((l) => l === "note")).toBe(true);
   expect(prose.codes.every((c) => c.message && c.instead)).toBe(true);
   expect(prose).toEqual(proseRules(source));
 });

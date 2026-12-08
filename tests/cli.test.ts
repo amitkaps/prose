@@ -45,29 +45,16 @@ function repo(files: Record<string, string>): string {
   return root;
 }
 
-/** Runs the command outside GitHub Actions, since CI sets `GITHUB_ACTIONS` and `prose style`
- *  prints more there. */
 function run(cwd: string, ...args: string[]) {
-  return runIn(cwd, false, ...args);
-}
-
-function runIn(cwd: string, actions: boolean, ...args: string[]) {
   // The Markdown a pipe or an agent reads, even under a runner that forces colour.
   const { FORCE_COLOR: _, ...rest } = process.env;
-  const env = { ...rest, NO_COLOR: "1", GITHUB_ACTIONS: actions ? "true" : "" };
+  const env = { ...rest, NO_COLOR: "1" };
   const { status, stdout, stderr } = spawnSync("node", [cli, ...args], {
     cwd,
     env,
     encoding: "utf8",
   });
   return { status, out: stdout.trim().split("\n"), err: stderr.trim().split("\n") };
-}
-
-/** Commits every file in `root`, so a later change is a branch's. */
-function commit(root: string): void {
-  const git = (...args: string[]) => execFileSync("git", args, { cwd: root, stdio: "ignore" });
-  git("add", "-A");
-  git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "start");
 }
 
 const clean = { "README.md": "# Demo\n\nA demo.\n" };
@@ -111,47 +98,26 @@ describe("prose check", () => {
   });
 });
 
-describe("prose style", () => {
-  it("passes with its advice on stdout, a summary by code and the count", () => {
-    const { status, out, err } = run(repo(joined), "style");
-    expect(status).toBe(0);
-    expect(out).toEqual([
-      "prose: note: README.md:3:9: joining-semicolon: semicolon joining two ideas; write two sentences",
-      "prose: note: README.md:5:10: joining-semicolon: semicolon joining two ideas; write two sentences",
-      "prose: note: README.md:7:16: joining-colon: colon joining two ideas; write two sentences",
+describe("style in prose check", () => {
+  it("fails on how the text reads, as on any warning", () => {
+    const { status, err } = run(repo(joined), "check");
+    expect(status).toBe(1);
+    expect(err).toEqual([
+      "prose: warning: README.md:3:9: joining-semicolon: semicolon joining two ideas; write two sentences",
+      "prose: warning: README.md:5:10: joining-semicolon: semicolon joining two ideas; write two sentences",
+      "prose: warning: README.md:7:16: joining-colon: colon joining two ideas; write two sentences",
       "prose: by code: joining-semicolon 2, joining-colon 1",
       "prose: `prose rules <code>` says what a code asks for",
-      "prose: 3 suggestions in 1 file, of 1 file read",
+      "prose: 3 warnings in 1 file, of 1 file checked",
     ]);
-    expect(err).toEqual([""]);
   });
 
-  it("names a path that holds nothing it reads, so a typo isn't clean", () => {
-    const { status, out, err } = run(repo(clean), "style", "nope");
-    expect(status).toBe(0);
-    expect(err).toEqual(["prose: nope: no file prose reads"]);
-    expect(out).toEqual(["prose: no suggestions, of 0 files read"]);
-  });
-
-  it("reads only the files changed since a ref with --since, committed or not", () => {
-    const root = repo({ ...clean, "a.md": "# A\n\nOne idea; another.\n" });
-    commit(root);
-    writeFileSync(join(root, "b.md"), "# B\n\nTwo ideas; more.\n");
-    const { status, out } = run(root, "style", "--since", "HEAD");
+  // CI that a release of craftz wrote still runs `prose style --since`, until craftz takes this one.
+  it("leaves prose style passing, saying where its advice went", () => {
+    const { status, out } = run(repo(joined), "style", "--since", "HEAD");
     expect(status).toBe(0);
     expect(out).toEqual([
-      "prose: note: b.md:3:10: joining-semicolon: semicolon joining two ideas; write two sentences",
-      "prose: `prose rules <code>` says what a code asks for",
-      "prose: 1 suggestion in 1 file, of 1 file read",
-    ]);
-    expect(run(root, "style", "--since", "nope").err[0]).toMatch(/no common commit of nope/);
-  });
-
-  it("prints each suggestion as a notice too in GitHub Actions", () => {
-    const { out } = runIn(repo(joined), true, "style");
-    expect(out.slice(0, 2)).toEqual([
-      "prose: note: README.md:3:9: joining-semicolon: semicolon joining two ideas; write two sentences",
-      "::notice file=README.md,line=3,col=9,title=prose joining-semicolon::semicolon joining two ideas; write two sentences",
+      "prose: style is part of `prose check` now, which fails on what it finds",
     ]);
   });
 
@@ -160,12 +126,12 @@ describe("prose style", () => {
     const root = repo({ "README.md": `# Demo\n\n${many}` });
     const { status, stdout, stderr } = spawnSync(
       "bash",
-      ["-c", `node "${cli}" style | head -1; exit "\${PIPESTATUS[0]}"`],
+      ["-c", `node "${cli}" check 2>&1 | head -1; exit "\${PIPESTATUS[0]}"`],
       { cwd: root, encoding: "utf8" },
     );
-    expect(stdout).toMatch(/^prose: note: README\.md:3:\d+: joining-semicolon: /);
+    expect(stdout).toMatch(/^prose: warning: README\.md:3:\d+: joining-semicolon: /);
     expect(stderr).toBe("");
-    expect(status).toBe(0);
+    expect(status).toBe(1);
   });
 });
 
@@ -206,7 +172,7 @@ describe("prose rules", () => {
   it("prints one code's row, then the rule it serves", () => {
     const out = run(repo(clean), "rules", "joining-semicolon").out;
     expect(out.slice(0, 3)).toEqual([
-      "joining-semicolon (note): a semicolon joins two ideas; write two sentences",
+      "joining-semicolon (warning): a semicolon joins two ideas; write two sentences",
       "  https://prose.amitkaps.com/docs/usage.md#joining-semicolon",
       "",
     ]);
@@ -247,7 +213,7 @@ describe("prose help", () => {
 
   it("prints one command's section, and fails on one usage doesn't state", () => {
     const root = repo(clean);
-    expect(run(root, "help", "style").out[0]).toBe("## Advice on style");
+    expect(run(root, "help", "style").out[0]).toBe("## Retired commands");
     const none = run(root, "help", "nope");
     expect([none.status, none.err[0]]).toEqual([1, "prose: error: prose has no command `nope`"]);
   });

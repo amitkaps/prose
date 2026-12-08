@@ -41,8 +41,8 @@ describe("formatWarning", () => {
         column: 5,
       }),
     ).toBe("prose: warning: docs/x.md:3:5: reference-link: reference link; write inline links");
-    expect(formatWarning({ code: "long-sentence", message: "m" }, "note")).toBe(
-      "prose: note: long-sentence: m",
+    expect(formatWarning({ code: "no-readme", message: "m", path: "src/" })).toBe(
+      "prose: warning: src/: no-readme: m",
     );
   });
 });
@@ -92,7 +92,7 @@ describe("a repository's warnings", () => {
       "src/a.ts": "/** @prose\n * # A\n *\n * A *star*.\n */\nexport const a = 1;\n",
       "src/b.ts": "/** @prose\n * # B\n *\n * One idea; another.\n */\nexport const b = 1;\n",
       ".gitattributes":
-        "# @prose\n# # Attributes\n#\n# Text that isn't ours; prose leaves it alone.\nvendor/** linguist-vendored\nfixtures/** prose-unchecked\n",
+        "# @prose\n# # Attributes\n#\n# Text that isn't ours, which prose leaves alone.\nvendor/** linguist-vendored\nfixtures/** prose-unchecked\n",
     };
     for (const [path, text] of Object.entries(files)) {
       mkdirSync(join(root, path, ".."), { recursive: true });
@@ -102,13 +102,14 @@ describe("a repository's warnings", () => {
   });
   afterAll(() => rmSync(root, { recursive: true, force: true }));
 
-  it("reports the bar's warnings first, then each file's, with no advice on style, and skips files .gitattributes marks prose-unchecked or vendored", () => {
+  it("reports the bar's warnings first, then each file's, with how the text reads among them, and skips files .gitattributes marks prose-unchecked or vendored", () => {
     const found = contentWarnings(root, projectFiles(root));
     expect(found.map((w) => `${w.path}:${w.line} ${w.code}`)).toEqual([
       "docs/README.md:2 nav-missing",
       "README.md:3 underscore-strong",
       "docs/usage.md:5 duplicate-id",
       "src/a.ts:4 star-emphasis",
+      "src/b.ts:4 joining-semicolon",
     ]);
   });
 
@@ -126,9 +127,9 @@ describe("a repository's warnings", () => {
     );
     const home = renderRoute(site, "");
     expect(home.status === 200 && home.html).toContain("underscore-strong");
-    // Advice on style is for `prose style`, never a page.
+    // How the text reads is a warning like any other, so it shows too.
     const styled = renderRoute(site, "src/b.ts");
-    expect(styled.status === 200 && styled.html).not.toContain('class="warnings"');
+    expect(styled.status === 200 && styled.html).toContain("joining-semicolon");
     const built = renderRoute({ ...site, live: false }, "src/a.ts");
     expect(built.status === 200 && built.html).not.toContain('class="warnings"');
     // A file left out says so, rather than looking clean.

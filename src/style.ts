@@ -1,28 +1,29 @@
 /** @prose
  * # Style
  *
- * Advice on where a text's sentences break the agent rules' plain style, for `prose style`
- * ([usage](../docs/usage.md#style)). It's advice for the writer of a file, not a fault, so it never
- * fails and never shows on a page.
+ * Where a text's sentences, summaries and tasks break the agent rules' plain style. Each is a
+ * warning, so `prose check` fails on it, as on any other ([warnings.ts](warnings.ts)).
  *
- * A count of words is only a guess at what's hard to read. As a failure, or on every file, it would
- * teach an agent to dodge the count, which is the cramming the rules are there to stop. So `prose
- * check` leaves it out, and the writer asks for it on the files they just wrote. CI asks for it on
- * the files a pull request changed, and it passes there too.
+ * They were advice once, from a command that always passed, since a count of words seemed too
+ * rough to fail on. Agents passed over it. A private repository held 390 suggestions, every one on
+ * a line written after its agents were told to take them, so the advice now fails like the rest
+ * ([lessons](../docs/lessons.md#silence-is-the-failure)).
  *
- * It's conservative, so a suggestion is worth taking. An agent acts on what it's shown, and can't
- * tell a right suggestion from a wrong one. A wrong one makes it rewrite a good sentence, and teaches
- * it to pass over the rest. A miss costs less, since the agent rules still say how to write. So a
- * form that's often fine, like a colon before an explanation, gets no advice, though some are joins.
+ * It's conservative, so a warning is worth a rewrite. An agent acts on what it's shown, and can't
+ * tell a right warning from a wrong one. A wrong one makes it rewrite a good sentence. A miss costs
+ * less, since the agent rules still say how to write. So a form that's often fine, like a colon
+ * before an explanation, isn't flagged, though some are joins. The easy dodge of a long sentence,
+ * joining its clauses with a semicolon or colon, is flagged too.
  *
  * Only paragraphs are read, wherever they sit, like in a list or a quote. Headings, code, tables
  * and metadata aren't sentences. Inline code counts as one word, and a link's text counts as its
  * words.
  */
 import { NONE, type Document, type NodeId } from "@amitkaps/markz";
-import { findInFile, unchecked, type Found, type Warning } from "./warnings.js";
+import type { Found } from "./warnings.js";
 
-/** Its codes, each with a row in [usage](../docs/usage.md#style) that a test holds it to. */
+/** Its codes, each with a row in [usage](../docs/usage.md#how-the-text-reads) that a test holds
+ *  it to. */
 export const STYLE_CODES = [
   "long-summary",
   "long-sentence",
@@ -34,17 +35,20 @@ export const STYLE_CODES = [
 ] as const;
 export type StyleCode = (typeof STYLE_CODES)[number];
 
-/** Advice at an offset in the text it was found in. */
-type Advice = Found<StyleCode> & { instead: string };
+/** A finding at an offset in the text it was found in, with what to write instead. */
+type Finding = Found<StyleCode> & { instead: string };
 
 /** @prose
  * # The limits
  *
- * The rules ask for about three lines of summary and about 25 words a sentence. Advice comes a
- * little past each, so "about" keeps its room. Three lines of the page's measure hold about 40
- * words.
+ * The rules state each limit as the number checked. A summary and an open task each hold 60
+ * words at most, since a reader scans both, in the outline and in the plan. A sentence holds 35.
+ *
+ * A limit of 40 words, three lines of the page's measure, would have failed 1,085 summaries
+ * across five repositories. prose, markz and base held none past 60, so 60 is the line their
+ * writing already kept.
  */
-const SUMMARY_WORDS = 60;
+const MAP_WORDS = 60;
 const SENTENCE_WORDS = 35;
 /** A parenthesis this short names or glosses something, like `(default 1234)`, and isn't an aside. */
 const GLOSS_WORDS = 3;
@@ -129,7 +133,7 @@ function sentences(text: string): { start: number; text: string }[] {
 /** @prose
  * # Joined ideas
  *
- * A semicolon in a paragraph joins two ideas, and gets advice unless it does something else.
+ * A semicolon in a paragraph joins two ideas, and is flagged unless it does something else.
  *
  * - A list of clauses. A sentence with two or more semicolons, or one with "and" or "or" after it,
  *   separates items that hold commas of their own.
@@ -137,7 +141,7 @@ function sentences(text: string): { start: number; text: string }[] {
  *   ``(grammar: table; `table-columns`)``.
  *
  * A colon more often leads into a list or an explanation than joins two clauses, as in "three
- * settings: the cooldown, `allowBuilds` and the override". So a colon gets advice only when a
+ * settings: the cooldown, `allowBuilds` and the override". So a colon is flagged only when a
  * clause plainly follows it in the same sentence. Either a subject opens it, like "it" or "they",
  * or a verb from a short list comes within its first four words, as in "markz doesn't". A verb
  * after "that" or "what" is an inner clause's, as in "no element that runs script", and doesn't
@@ -146,7 +150,7 @@ function sentences(text: string): { start: number; text: string }[] {
  * `- [a.ts](a.ts): what it does`, is a list item's label, and one inside a parenthesis is part of
  * it.
  *
- * A parenthesis gets advice unless it holds a link, opens with an example word like "like", or is a
+ * A parenthesis is flagged unless it holds a link, opens with an example word like "like", or is a
  * short gloss. A citation like `(grammar: link)`, a series, or one that is mostly inline code is an
  * example or a gloss too.
  */
@@ -231,8 +235,8 @@ function parentheticals(text: string): number[] {
   return found;
 }
 
-function paragraphAdvice(flat: Flat): Advice[] {
-  const advice: Advice[] = [];
+function paragraphFindings(flat: Flat): Finding[] {
+  const found: Finding[] = [];
   const { text, at } = flat;
   const spans = sentences(text);
   const sentenceAt = (i: number) => spans.findLast((sentence) => sentence.start <= i)!;
@@ -240,10 +244,10 @@ function paragraphAdvice(flat: Flat): Advice[] {
   for (const sentence of spans) {
     const count = words(sentence.text);
     if (count > SENTENCE_WORDS) {
-      advice.push({
+      found.push({
         code: "long-sentence",
         message: `sentence of ${count} words`,
-        instead: "one idea a sentence, in about 25 words",
+        instead: `one idea a sentence, in ${SENTENCE_WORDS} words at most`,
         start: at[sentence.start + sentence.text.search(/\S/)]!,
       });
     }
@@ -253,7 +257,7 @@ function paragraphAdvice(flat: Flat): Advice[] {
     const sentence = sentenceAt(match.index);
     const listed = (sentence.text.match(/;/g)?.length ?? 0) >= 2;
     if (listed || /^\s+(?:and|or)\s/.test(text.slice(match.index + 1))) continue;
-    advice.push({
+    found.push({
       code: "joining-semicolon",
       message: "semicolon joining two ideas",
       instead: "two sentences",
@@ -264,7 +268,7 @@ function paragraphAdvice(flat: Flat): Advice[] {
     if (parenthesized[match.index]) continue;
     const sentence = sentenceAt(match.index);
     if (!isClause(sentence.text.slice(match.index - sentence.start + 1))) continue;
-    advice.push({
+    found.push({
       code: "joining-colon",
       message: "colon joining two ideas",
       instead: "two sentences",
@@ -272,14 +276,14 @@ function paragraphAdvice(flat: Flat): Advice[] {
     });
   }
   for (const open of parentheticals(text)) {
-    advice.push({
+    found.push({
       code: "parenthetical-aside",
       message: "aside in parentheses",
       instead: "its own sentence, or cut it",
       start: at[open]!,
     });
   }
-  return advice;
+  return found;
 }
 
 /** @prose
@@ -303,21 +307,19 @@ function summary(doc: Document): NodeId | undefined {
  *
  * A task is a list item with a checkbox, `- [ ]` or `- [x]`, in any file. It's a thing to do, so
  * it says what's left, and the design and the rules it builds live in the doc it links. That's
- * [the current plan](../docs/usage.md#current-plan). Two forms of a task get advice.
+ * [the current plan](../docs/usage.md#current-plan). Two forms of a task are flagged.
  *
  * - A ticked task with no open task under it is done. What it built belongs in the doc that states
  *   it, and the task leaves. Only the outermost is noted, since its ticked sub-tasks go with it.
- * - An open task over `TASK_WORDS` holds its design, not only what's left.
+ * - An open task over `MAP_WORDS` holds its design, not only what's left.
  *
  * Only a task's own paragraphs count, not the tasks under it.
  *
  * Both read the checkbox, not the words. A note in a task of what's done, like "the gate is built",
- * gets no advice of its own. Matching such phrases guessed wrong on about one in eight of a
+ * isn't flagged on its own. Matching such phrases guessed wrong on about one in eight of a
  * private repository's, like "a key is not built from a field". The note leaves with its task when
  * the task is ticked.
  */
-const TASK_WORDS = 80;
-
 /** The words in a task's own paragraphs, leaving out the lists under it. */
 function ownWords(doc: Document, item: NodeId): number {
   return doc
@@ -341,11 +343,11 @@ function hasOpenTask(doc: Document, item: NodeId): boolean {
     );
 }
 
-function taskAdvice(doc: Document, item: NodeId, inTicked: boolean): Advice[] {
-  const advice: Advice[] = [];
+function taskFindings(doc: Document, item: NodeId, inTicked: boolean): Finding[] {
+  const found: Finding[] = [];
   const { checked } = doc.data(item, "listItem");
   if (checked && !inTicked && !hasOpenTask(doc, item)) {
-    advice.push({
+    found.push({
       code: "ticked-task",
       message: "a task that's done",
       instead: "what it built in the doc that states it, and remove the task",
@@ -353,54 +355,45 @@ function taskAdvice(doc: Document, item: NodeId, inTicked: boolean): Advice[] {
     });
   }
   const count = ownWords(doc, item);
-  if (!checked && count > TASK_WORDS) {
-    advice.push({
+  if (!checked && count > MAP_WORDS) {
+    found.push({
       code: "long-task",
       message: `open task of ${count} words`,
       instead: "what's left, with a link to where its design lives",
       start: doc.start(item),
     });
   }
-  return advice;
+  return found;
 }
 
-/** Every piece of advice on a parsed text, in the order it occurs. */
-export function textStyle(doc: Document): Advice[] {
-  const advice: Advice[] = [];
+/** Every finding on a parsed text, in the order it occurs. */
+export function textStyle(doc: Document): Finding[] {
+  const found: Finding[] = [];
   const first = summary(doc);
   const visit = (node: NodeId, inTicked = false): void => {
     for (const child of doc.children(node)) {
       const type = doc.type(child);
       if (type === "listItem" && doc.data(child, "listItem").checked !== null) {
-        advice.push(...taskAdvice(doc, child, inTicked));
+        found.push(...taskFindings(doc, child, inTicked));
         visit(child, inTicked || doc.data(child, "listItem").checked === true);
       } else if (type === "paragraph") {
         const flat: Flat = { text: "", at: [] };
         flatten(doc, child, flat);
         if (child === first) {
           const count = words(flat.text);
-          if (count > SUMMARY_WORDS) {
-            advice.push({
+          if (count > MAP_WORDS) {
+            found.push({
               code: "long-summary",
               message: `first paragraph of ${count} words`,
-              instead: "a summary of about three lines, with detail below it",
+              instead: `a summary of ${MAP_WORDS} words at most, with detail below it`,
               start: doc.start(child),
             });
           }
         }
-        advice.push(...paragraphAdvice(flat));
+        found.push(...paragraphFindings(flat));
       } else if (type !== "heading" && type !== "code" && type !== "table") visit(child, inTicked);
     }
   };
   visit(doc.root);
-  return advice.sort((a, b) => a.start - b.start);
-}
-
-/** Advice on each of `files`, in file order, leaving out what isn't checked
- *  ([warnings.ts](warnings.ts)). */
-export function styleAdvice(root: string, files: string[]): Warning<StyleCode>[] {
-  const skipped = unchecked(root, files);
-  return files
-    .filter((path) => !skipped.has(path))
-    .flatMap((path) => findInFile(root, path, textStyle));
+  return found.sort((a, b) => a.start - b.start);
 }
