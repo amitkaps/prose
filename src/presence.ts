@@ -79,12 +79,14 @@ export function noReadme(
  */
 export function shippedExports(root: string, files: Set<string>): Map<string, Map<string, number>> {
   const shipped = new Map<string, Map<string, number>>();
-  let pkg: { private?: boolean; types?: string; exports?: unknown };
+  let parsed: unknown;
   try {
-    pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf-8"));
+    parsed = JSON.parse(readFileSync(join(root, "package.json"), "utf-8"));
   } catch {
     return shipped;
   }
+  if (!parsed || typeof parsed !== "object") return shipped;
+  const pkg: { private?: unknown; types?: unknown; exports?: unknown } = parsed;
   if (pkg.private) return shipped;
   const entries = new Set<string>();
   const collect = (value: unknown, key = ""): void => {
@@ -95,7 +97,7 @@ export function shippedExports(root: string, files: Set<string>): Map<string, Ma
     }
   };
   collect(pkg.exports);
-  if (pkg.types) entries.add(pkg.types);
+  if (typeof pkg.types === "string") entries.add(pkg.types);
   const reader = new Modules(root, files);
   for (const entry of entries) {
     const source = sourceOf(entry, files);
