@@ -8,8 +8,16 @@
 {
   const rail = /** @type {HTMLElement} */ (document.querySelector(".rail"));
   try {
+    /** @type {unknown} */
     const saved = JSON.parse(sessionStorage.getItem("prose:rail") || "null");
-    if (saved) {
+    if (
+      saved &&
+      typeof saved === "object" &&
+      "open" in saved &&
+      Array.isArray(saved.open) &&
+      "scroll" in saved &&
+      typeof saved.scroll === "number"
+    ) {
       /** @type {NodeListOf<HTMLDetailsElement>} */
       const folders = rail.querySelectorAll("details[data-folder]");
       for (const d of folders) {

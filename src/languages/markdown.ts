@@ -53,6 +53,9 @@ export function markdown(source: string, embed: (code: string, lang: string) => 
           }
           return false;
         }
+        // Any other node takes its colour from the nodes in it, or has none.
+        default:
+          break;
       }
       return true;
     },

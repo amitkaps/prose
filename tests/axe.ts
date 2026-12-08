@@ -54,8 +54,17 @@ interface Violation {
   nodes: { target: string[] }[];
 }
 
+// axe as the page has it, once the script is added. It's declared, not imported, since it runs in
+// the page.
+declare const axe: {
+  run(context: Document, options: object): Promise<{ violations: Violation[] }>;
+};
+
 const site = await openSite();
-const axe = readFileSync(createRequire(import.meta.url).resolve("axe-core/axe.min.js"), "utf8");
+const axeSource = readFileSync(
+  createRequire(import.meta.url).resolve("axe-core/axe.min.js"),
+  "utf8",
+);
 
 const found = new Map<string, { violation: Violation; where: Set<string>; count: number }>();
 const jobs = site.pages.flatMap((path) =>
@@ -69,10 +78,7 @@ async function audit(page: Page, { path, scheme, width }: (typeof jobs)[number])
   await page.addScriptTag({ url: AXE_URL });
   const violations = await page.evaluate(
     async ({ tags, accepted, rules }) => {
-      // @ts-expect-error: axe is the script just added to the page.
-      const { violations } = (await axe.run(document, { runOnly: tags, rules })) as {
-        violations: Violation[];
-      };
+      const { violations } = await axe.run(document, { runOnly: tags, rules });
       return violations
         .map((violation) => ({
           ...violation,
@@ -99,7 +105,7 @@ await Promise.all(
     const page = await site.newPage();
     await page.route(AXE_URL, (route) =>
       route.fulfill({
-        body: axe,
+        body: axeSource,
         contentType: "text/javascript",
         headers: { "cache-control": "max-age=3600" },
       }),
