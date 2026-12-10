@@ -20,7 +20,7 @@ export default {
       // Serve /src/store.ts from src/store.ts.html, with no redirect.
       htmlHandling: "auto-trailing-slash",
     },
-    compatibilityDate: "2026-12-07",
+    compatibilityDate: "2026-12-08",
     workersDev: false,
     previewUrls: false,
   },
