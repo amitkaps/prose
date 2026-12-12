@@ -182,11 +182,15 @@ export default defineConfig({
       site: { command: "pnpm prose build", dependsOn: ["built"] },
       all: {
         command: "true",
-        dependsOn: ["check", "tested", "built", "docs", "site"],
+        dependsOn: ["checked", "tested", "built", "docs", "site"],
         cache: false,
       },
       tested: { command: "pnpm run test", cache: { input: [{ auto: true }, "!dist/**"] } },
       built: { command: "pnpm run build" },
+      checked: {
+        command: "pnpm run check",
+        cache: { input: [{ auto: true }, "!dist/**"], env: ["CRAFTZ_PACKED"] },
+      },
     },
   },
 });
