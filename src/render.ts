@@ -337,7 +337,7 @@ export interface PageOptions {
   /** The docs linked in the bar (`nav.ts`). */
   nav?: NavItem[];
   /** The page's heading when its text has none. The file's or folder's name by default. */
-  heading?: string;
+  heading?: string | undefined;
 }
 
 /** The right-hand sidebar icon: a window with its right panel marked. */

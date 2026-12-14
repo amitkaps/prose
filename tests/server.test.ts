@@ -21,7 +21,12 @@ import { parseFile } from "../src/parser.js";
 function get(
   url: string,
   path: string,
-): Promise<{ status: number; body: string; location?: string; headers: IncomingHttpHeaders }> {
+): Promise<{
+  status: number;
+  body: string;
+  location: string | undefined;
+  headers: IncomingHttpHeaders;
+}> {
   return new Promise((done, fail) => {
     const req = request(new URL(url), { path, method: "GET" }, (res) => {
       let body = "";

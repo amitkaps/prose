@@ -27,7 +27,7 @@ import { contentWarnings, type Warning } from "./warnings.js";
 /** How `build` writes a site. */
 export interface BuildOptions {
   /** Where the site goes; `.prose` inside the repository by default. */
-  out?: string;
+  out?: string | undefined;
 }
 
 /** What `build` wrote: where, how many pages, from which commit, and what it warned about. */
