@@ -53,7 +53,7 @@ export interface Warning<Code extends string = WarningCode> {
   code: Code;
   message: string;
   /** The form to write instead, as markz words it: a noun, like `inline links`. */
-  instead?: string;
+  instead?: string | undefined;
   /** The file, repo-relative. A warning about the build as a whole has none. */
   path?: string;
   line?: number;
@@ -64,8 +64,14 @@ export interface Warning<Code extends string = WarningCode> {
  *  finding a line, as a compiler writes it, so an editor's terminal links the place. The line is
  *  markz's, so every tool built on it prints the same. */
 export function formatWarning(w: Warning<string>): string {
-  const { path: file, ...rest } = w;
-  return finding({ tool: "prose", level: "warning", file, ...rest });
+  const { path: file, instead, ...rest } = w;
+  return finding({
+    tool: "prose",
+    level: "warning",
+    ...(file === undefined ? {} : { file }),
+    ...(instead === undefined ? {} : { instead }),
+    ...rest,
+  });
 }
 
 /** The 1-based line and column of `offset` in `text`. */

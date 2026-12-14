@@ -76,9 +76,9 @@ export interface Site {
   /** A local page: live reload, its render time, and **Open in editor**. A built page has none of
    *  them, and says which commit it is in the rail's footer instead. */
   live: boolean;
-  snapshot?: Snapshot;
+  snapshot?: Snapshot | undefined;
   /** The repository's GitHub address, read from the real repository: a build's `root` is an export with no `.git`. */
-  repo?: string;
+  repo?: string | undefined;
   /** The docs linked in the bar (`nav.ts`). */
   nav: NavItem[];
 }
