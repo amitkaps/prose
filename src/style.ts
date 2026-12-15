@@ -20,7 +20,7 @@
  * words.
  */
 import { NONE, type Document, type NodeId } from "@amitkaps/markz";
-import type { Found } from "./warnings.js";
+import type { Found } from "./place.js";
 
 /** Its codes, each with a row in [usage](../docs/usage.md#how-the-text-reads) that a test holds
  *  it to. */

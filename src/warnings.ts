@@ -16,12 +16,10 @@
  * rendered the same whether or not anyone asks.
  */
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-import { parse, type Document, type WarningCode as MarkzCode } from "@amitkaps/markz";
-import { finding } from "@amitkaps/markz/rules";
+import type { WarningCode as MarkzCode } from "@amitkaps/markz";
 import { docsNav } from "./nav.js";
-import type { ProseComment } from "./parser.js";
+import { findInFile, markzFindings, type Warning } from "./place.js";
+import { isSource } from "./tree.js";
 import {
   noProse,
   noReadme,
@@ -32,7 +30,6 @@ import {
 } from "./presence.js";
 import { STRUCTURE_CODES, structureWarnings, type StructureCode } from "./structure.js";
 import { STYLE_CODES, textStyle, type StyleCode } from "./style.js";
-import { extensionOf, fileToNode, isSource } from "./tree.js";
 
 /** prose's other codes, about the docs in the bar and the build. */
 const OTHER_CODES = ["nav-missing", "uncommitted-changes", "unignored-build"] as const;
@@ -47,127 +44,6 @@ export const PROSE_CODES: readonly ProseCode[] = [
 ];
 export type ProseCode = StructureCode | PresenceCode | StyleCode | (typeof OTHER_CODES)[number];
 export type WarningCode = MarkzCode | ProseCode;
-
-/** A finding in a file. */
-export interface Warning<Code extends string = WarningCode> {
-  code: Code;
-  message: string;
-  /** The form to write instead, as markz words it: a noun, like `inline links`. */
-  instead?: string | undefined;
-  /** The file, repo-relative. A warning about the build as a whole has none. */
-  path?: string;
-  line?: number;
-  column?: number;
-}
-
-/** `prose: warning: docs/x.md:3:5: reference-link: reference link; write inline links`, one
- *  finding a line, as a compiler writes it, so an editor's terminal links the place. The line is
- *  markz's, so every tool built on it prints the same. */
-export function formatWarning(w: Warning<string>): string {
-  const { path: file, instead, ...rest } = w;
-  return finding({
-    tool: "prose",
-    level: "warning",
-    ...(file === undefined ? {} : { file }),
-    ...(instead === undefined ? {} : { instead }),
-    ...rest,
-  });
-}
-
-/** The 1-based line and column of `offset` in `text`. */
-export function position(text: string, offset: number): { line: number; column: number } {
-  const before = text.slice(0, offset);
-  const lineStart = before.lastIndexOf("\n") + 1;
-  return { line: before.split("\n").length, column: offset - lineStart + 1 };
-}
-
-/** A finding at an offset in the text it was found in, before it has a place in a file. */
-export type Found<Code extends string = WarningCode> = Omit<
-  Warning<Code>,
-  "path" | "line" | "column"
-> & { start: number };
-
-/** What to look for in a parsed text: markz's warnings, or how it reads. */
-export type Finder<Code extends string> = (doc: Document) => Found<Code>[];
-
-/** What markz can't read in a text. */
-function markzFindings(doc: Document): Found[] {
-  return doc.warnings.map((w) => ({
-    code: w.code,
-    message: w.message,
-    instead: w.instead || undefined,
-    start: w.start,
-  }));
-}
-
-/** A Markdown text's findings. The whole file is parsed, metadata included, so a line is the
- *  file's own. */
-function inMarkdown<Code extends string>(path: string, source: string, find: Finder<Code>) {
-  return find(parse(source)).map(({ start, ...w }): Warning<Code> => ({
-    ...w,
-    path,
-    ...position(source, start),
-  }));
-}
-
-/** A Markdown file's warnings. */
-export function markdownWarnings(path: string, source: string): Warning[] {
-  return inMarkdown(path, source, markzFindings);
-}
-
-/** @prose
- * # A comment's place in its file
- *
- * A comment's prose is its body, with the delimiters, the marker and each line's gutter taken
- * off. A body's lines are still the file's lines, one for one, from the first one with text.
- *
- * So a finding's line in the body is found in the file by counting on from there. Its column is
- * found by where the body's line sits in the file's, after its gutter.
- */
-function inComments<Code extends string>(
-  path: string,
-  source: string,
-  comments: ProseComment[],
-  find: Finder<Code>,
-): Warning<Code>[] {
-  const lines = source.split("\n").map((line) => line.replace(/\r$/, ""));
-  const found: Warning<Code>[] = [];
-  for (const comment of comments) {
-    const body = comment.body.split("\n");
-    let start = position(source, comment.start).line - 1;
-    while (start < lines.length && !lines[start]!.includes(body[0]!)) start++;
-    for (const { start: offset, ...w } of find(parse(comment.body))) {
-      const at = position(comment.body, offset);
-      const line = lines[start + at.line - 1] ?? "";
-      const text = body[at.line - 1] ?? "";
-      const gutter = line.endsWith(text)
-        ? line.length - text.length
-        : Math.max(0, line.indexOf(text));
-      found.push({ ...w, path, line: start + at.line, column: gutter + at.column });
-    }
-  }
-  return found;
-}
-
-/** A source file's prose comments' warnings. */
-export function commentWarnings(path: string, source: string, comments: ProseComment[]): Warning[] {
-  return inComments(path, source, comments, markzFindings);
-}
-
-/** One file's findings: a Markdown file's, or a source file's prose comments'. A file that isn't
- *  read for prose has none. */
-export function findInFile<Code extends string>(
-  root: string,
-  path: string,
-  find: Finder<Code>,
-): Warning<Code>[] {
-  if (!isSource(root, path)) return [];
-  if (extensionOf(path) === "md") {
-    return inMarkdown(path, readFileSync(join(root, path), "utf-8"), find);
-  }
-  const node = fileToNode(root, path);
-  return inComments(path, node.source ?? "", node.comments ?? [], find);
-}
 
 /** What one run of the check knows of the repository: its files, the folders that hold them, each
  *  linked page's heading ids, the page each written id was first stated on, and the exports its
@@ -194,7 +70,7 @@ export function newRun(files: string[]): Run {
 }
 
 /** One file's warnings, markz's and prose's own, in the file's order. */
-export function fileWarnings(root: string, path: string, run: Run): Warning[] {
+export function fileWarnings(root: string, path: string, run: Run): Warning<WarningCode>[] {
   run.shipped ??= shippedExports(root, run.files);
   return [
     ...noProse(root, path),
@@ -237,8 +113,12 @@ export function unchecked(repo: string, files: string[]): Set<string> {
 /** Every warning in a repository's text, in file order. The bar's own come first, and a markz
  *  warning they already name isn't repeated. The files are read from `root`, and their
  *  attributes from `repo`, which a build's export doesn't have. */
-export function contentWarnings(root: string, files: string[], repo: string = root): Warning[] {
-  const found: Warning[] = [];
+export function contentWarnings(
+  root: string,
+  files: string[],
+  repo: string = root,
+): Warning<WarningCode>[] {
+  const found: Warning<WarningCode>[] = [];
   docsNav(root, files, found);
   const named = new Set(found.map((w) => `${w.path}:${w.line}:${w.code}`));
   const skipped = unchecked(repo, files);
@@ -266,6 +146,10 @@ export function checkedCount(
 }
 
 /** One page's warnings on `prose .`, or `null` when `.gitattributes` leaves its file out. */
-export function pageWarnings(root: string, path: string, files: string[]): Warning[] | null {
+export function pageWarnings(
+  root: string,
+  path: string,
+  files: string[],
+): Warning<WarningCode>[] | null {
   return unchecked(root, [path]).has(path) ? null : fileWarnings(root, path, newRun(files));
 }

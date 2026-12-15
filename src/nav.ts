@@ -26,7 +26,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse } from "@amitkaps/markz";
 import { escapeHtml } from "./highlight.js";
-import { position, type Warning } from "./warnings.js";
+import { position, type Warning } from "./place.js";
 
 export interface NavItem {
   path: string;
@@ -41,7 +41,7 @@ function label(name: string): string {
 
 /** The docs to link for a repository whose files (the walk's list) are under `root`. Each `nav`
  * name that isn't a doc is added to `warnings`, when given, at its line in `docs/README.md`. */
-export function docsNav(root: string, files: string[], warnings?: Warning[]): NavItem[] {
+export function docsNav(root: string, files: string[], warnings?: Warning<string>[]): NavItem[] {
   const docs = files
     .filter((path) => /^docs\/[^/]+\.md$/.test(path) && path !== "docs/README.md")
     .sort();

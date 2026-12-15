@@ -10,7 +10,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 import { docsNav, renderNav } from "../src/nav.js";
-import type { Warning } from "../src/warnings.js";
+import type { Warning } from "../src/place.js";
 
 let root: string;
 afterEach(() => rmSync(root, { recursive: true, force: true }));
@@ -26,7 +26,7 @@ function repo(readme: string | null): string[] {
 describe("docsNav", () => {
   it("warns when docs/README.md's metadata can't be read, and lists every doc", () => {
     const files = repo("---\nnav:\n  - usage.md\n---\n# Docs\n");
-    const warnings: Warning[] = [];
+    const warnings: Warning<string>[] = [];
     expect(docsNav(root, files, warnings).map((item) => item.label)).toEqual([
       "Design",
       "Getting started",
@@ -40,7 +40,7 @@ describe("docsNav", () => {
 
   it("follows the nav list in docs/README.md, skipping and warning about a name that isn't a doc", () => {
     const files = repo("---\nnav: [usage.md, missing.md, design.md, /quality]\n---\n# Docs\n");
-    const warnings: Warning[] = [];
+    const warnings: Warning<string>[] = [];
     expect(docsNav(root, files, warnings)).toEqual([
       { path: "docs/usage.md", label: "Usage" },
       { path: "docs/design.md", label: "Design" },
@@ -63,7 +63,7 @@ describe("docsNav", () => {
 
   it("links a folder in the nav list to its page, with or without its slash", () => {
     const files = repo("---\nnav: [deep/, usage.md, deep, deep/x.md, empty/]\n---\n# Docs\n");
-    const warnings: Warning[] = [];
+    const warnings: Warning<string>[] = [];
     expect(docsNav(root, files, warnings)).toEqual([
       { path: "docs/deep/", label: "Deep" },
       { path: "docs/usage.md", label: "Usage" },

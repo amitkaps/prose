@@ -13,14 +13,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 import { parseFile } from "../src/parser.js";
 import { renderRoute, type Site } from "../src/server.js";
 import { projectFiles } from "../src/tree.js";
-import {
-  checkedCount,
-  commentWarnings,
-  contentWarnings,
-  formatWarning,
-  markdownWarnings,
-  newRun,
-} from "../src/warnings.js";
+import { commentWarnings, formatWarning, markdownWarnings } from "../src/place.js";
+import { checkedCount, contentWarnings, newRun } from "../src/warnings.js";
 
 describe("newRun", () => {
   it("lists each folder that holds a file once, for every file's links to read", () => {

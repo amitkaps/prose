@@ -16,7 +16,7 @@ import { headings, ids as idsIn, walk, type Document } from "@amitkaps/markz";
 import type { ProseComment } from "./parser.js";
 import { markdownBody, sourceBody } from "./render.js";
 import { extensionOf, fileToNode, isSource } from "./tree.js";
-import { findInFile, position, type Finder, type Found, type Warning } from "./warnings.js";
+import { findInFile, position, type Finder, type Found, type Warning } from "./place.js";
 
 export const STRUCTURE_CODES = [
   "broken-link",
