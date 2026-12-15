@@ -14,7 +14,7 @@ import { readFileSync } from "node:fs";
 import { join, posix } from "node:path";
 import { lexJs, type Token } from "./lexer.js";
 import { extensionOf, fileToNode, isSource } from "./tree.js";
-import { position, type Warning } from "./warnings.js";
+import { position, type Warning } from "./place.js";
 
 export const PRESENCE_CODES = ["no-prose", "no-readme", "undocumented-export"] as const;
 export type PresenceCode = (typeof PRESENCE_CODES)[number];

@@ -18,7 +18,7 @@ import { escapeHtml, highlight, markdownHtml } from "./highlight.js";
 import { type NavItem, renderNav } from "./nav.js";
 import type { ProseComment } from "./parser.js";
 import { extensionOf, type TreeNode } from "./tree.js";
-import type { Warning } from "./warnings.js";
+import type { Warning } from "./place.js";
 
 export function renderMarkdown(text: string): string {
   return text.trim() ? markdownHtml(parse(text)) : "";
@@ -161,7 +161,10 @@ export function binaryBody(node: TreeNode): string {
  * A file `.gitattributes` leaves out says so in the same place. With no notice it would look
  * clean, when it was never checked.
  */
-export function warningsNotice(warnings: Warning[] | null, link: (w: Warning) => string): string {
+export function warningsNotice(
+  warnings: Warning<string>[] | null,
+  link: (w: Warning<string>) => string,
+): string {
   if (warnings === null) {
     return `<aside class="warnings" aria-label="Warnings"><p>Not checked, since <code>.gitattributes</code> leaves this file out</p></aside>`;
   }

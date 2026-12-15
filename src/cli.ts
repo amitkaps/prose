@@ -31,7 +31,8 @@ import { OUTLINE, writeOutline } from "./outline.js";
 import { MORE, proseCommands, sets, short } from "./rules.js";
 import { serve } from "./server.js";
 import { projectFiles } from "./tree.js";
-import { checkedCount, contentWarnings, formatWarning, type Warning } from "./warnings.js";
+import { formatWarning, type Warning } from "./place.js";
+import { checkedCount, contentWarnings, type WarningCode } from "./warnings.js";
 
 const help = (): string => printHelp(proseCommands())!;
 
@@ -51,7 +52,7 @@ function version(): string {
 }
 
 /** `prose: warning: docs/x.md:3:5: reference-link: …`, on stderr. */
-function report(w: Warning): void {
+function report(w: Warning<WarningCode>): void {
   process.stderr.write(`${formatWarning(w)}\n`);
 }
 

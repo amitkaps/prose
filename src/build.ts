@@ -22,7 +22,8 @@ import { docsNav } from "./nav.js";
 import { projectName, repoUrl } from "./repo.js";
 import { notFoundPage, renderRoute, type Site } from "./server.js";
 import { walkFiles } from "./tree.js";
-import { contentWarnings, type Warning } from "./warnings.js";
+import type { Warning } from "./place.js";
+import { contentWarnings, type WarningCode } from "./warnings.js";
 
 /** How `build` writes a site. */
 export interface BuildOptions {
@@ -36,7 +37,7 @@ export interface Built {
   pages: number;
   /** `v0.1.0 · 1c77293`: the nearest tag and the commit, or the commit alone before a first tag. */
   version: string;
-  warnings: Warning[];
+  warnings: Warning<WarningCode>[];
 }
 
 /** Marks a folder as a build's output, so a later build may clear it and nothing else. */
@@ -124,7 +125,7 @@ function folders(files: string[]): string[] {
  * since committing them is rarely what's wanted. Clearing retries, since Finder can write a
  * `.DS_Store` into the folder while it's being emptied.
  */
-export function prepareOut(root: string, out: string, warnings: Warning[]): void {
+export function prepareOut(root: string, out: string, warnings: Warning<WarningCode>[]): void {
   const rel = relative(out, root);
   if (rel === "" || !rel.startsWith("..")) {
     throw new Error(`the output folder ${out} holds the repository itself`);
@@ -161,7 +162,7 @@ export async function build(dir: string, options: BuildOptions = {}): Promise<Bu
   const tag = tryGit(root, ["describe", "--tags", "--exact-match", "HEAD"]) ?? undefined;
   const version = tag ? `${tag} · ${commit}` : commit;
 
-  const warnings: Warning[] = [];
+  const warnings: Warning<WarningCode>[] = [];
   if (git(root, ["status", "--porcelain", "--", "."])) {
     warnings.push({
       code: "uncommitted-changes",
