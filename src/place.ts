@@ -67,17 +67,16 @@ export function markzFindings(doc: Document): Found<MarkzCode>[] {
 
 /** A Markdown text's findings. The whole file is parsed, metadata included, so a line is the
  *  file's own. */
-function inMarkdown<Code extends string>(path: string, source: string, find: Finder<Code>) {
-  return find(parse(source)).map(({ start, ...w }): Warning<Code> => ({
-    ...w,
-    path,
-    ...position(source, start),
-  }));
+function inMarkdown<Code extends string>(path: string, source: string, finders: Finder<Code>[]) {
+  const doc = parse(source);
+  return finders
+    .flatMap((find) => find(doc))
+    .map(({ start, ...w }): Warning<Code> => ({ ...w, path, ...position(source, start) }));
 }
 
 /** A Markdown file's warnings. */
 export function markdownWarnings(path: string, source: string): Warning<MarkzCode>[] {
-  return inMarkdown(path, source, markzFindings);
+  return inMarkdown(path, source, [markzFindings]);
 }
 
 /** @prose
@@ -93,7 +92,7 @@ function inComments<Code extends string>(
   path: string,
   source: string,
   comments: ProseComment[],
-  find: Finder<Code>,
+  finders: Finder<Code>[],
 ): Warning<Code>[] {
   const lines = source.split("\n").map((line) => line.replace(/\r$/, ""));
   const found: Warning<Code>[] = [];
@@ -101,7 +100,8 @@ function inComments<Code extends string>(
     const body = comment.body.split("\n");
     let start = position(source, comment.start).line - 1;
     while (start < lines.length && !lines[start]!.includes(body[0]!)) start++;
-    for (const { start: offset, ...w } of find(parse(comment.body))) {
+    const doc = parse(comment.body);
+    for (const { start: offset, ...w } of finders.flatMap((find) => find(doc))) {
       const at = position(comment.body, offset);
       const line = lines[start + at.line - 1] ?? "";
       const text = body[at.line - 1] ?? "";
@@ -120,20 +120,21 @@ export function commentWarnings(
   source: string,
   comments: ProseComment[],
 ): Warning<MarkzCode>[] {
-  return inComments(path, source, comments, markzFindings);
+  return inComments(path, source, comments, [markzFindings]);
 }
 
 /** One file's findings: a Markdown file's, or a source file's prose comments'. A file that isn't
- *  read for prose has none. */
+ *  read for prose has none. The file is read and each text parsed once, and every finder walks the
+ *  one tree, since a parse is most of a check's time. */
 export function findInFile<Code extends string>(
   root: string,
   path: string,
-  find: Finder<Code>,
+  finders: Finder<Code>[],
 ): Warning<Code>[] {
   if (!isSource(root, path)) return [];
   if (extensionOf(path) === "md") {
-    return inMarkdown(path, readFileSync(join(root, path), "utf-8"), find);
+    return inMarkdown(path, readFileSync(join(root, path), "utf-8"), finders);
   }
   const node = fileToNode(root, path);
-  return inComments(path, node.source ?? "", node.comments ?? [], find);
+  return inComments(path, node.source ?? "", node.comments ?? [], finders);
 }

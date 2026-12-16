@@ -16,7 +16,7 @@ import { headings, ids as idsIn, walk, type Document } from "@amitkaps/markz";
 import type { ProseComment } from "./parser.js";
 import { markdownBody, sourceBody } from "./render.js";
 import { extensionOf, fileToNode, isSource } from "./tree.js";
-import { findInFile, position, type Finder, type Found, type Warning } from "./place.js";
+import { position, type Finder, type Found, type Warning } from "./place.js";
 
 export const STRUCTURE_CODES = [
   "broken-link",
@@ -29,28 +29,31 @@ export const STRUCTURE_CODES = [
 ] as const;
 export type StructureCode = (typeof STRUCTURE_CODES)[number];
 
-/** One file's structure warnings, against the repository's `files` and the `folders` that hold
- *  them. `stated` holds the page
- *  each written id was first stated on, across the run. */
-export function structureWarnings(
-  root: string,
-  path: string,
-  files: Set<string>,
-  folders: Set<string>,
-  ids: Map<string, Set<string>>,
-  stated: Map<string, string>,
-): Warning<StructureCode>[] {
-  if (!isSource(root, path)) return [];
-  const found = [
-    ...findInFile(root, path, links(root, path, files, folders, ids)),
-    ...findInFile(root, path, headingLevels()),
-    ...findInFile(root, path, writtenIds(path, stated)),
+/** What a check has seen of the repository: its `files` and the `folders` that hold them, each
+ *  page's ids, and the page each written id was first `stated` on, across the run. */
+export type Seen = {
+  files: Set<string>;
+  folders: Set<string>;
+  ids: Map<string, Set<string>>;
+  stated: Map<string, string>;
+};
+
+/** The structure checks that walk a file's parsed text, for [place.ts](place.ts) to run with the
+ *  rest on one parse. */
+export function structureFinders(root: string, path: string, seen: Seen): Finder<StructureCode>[] {
+  return [
+    links(root, path, seen.files, seen.folders, seen.ids),
+    headingLevels(),
+    writtenIds(path, seen.stated),
   ];
-  if (extensionOf(path) !== "md") {
-    const node = fileToNode(root, path);
-    found.push(...markers(path, node.source ?? "", node.comments ?? []));
-  }
-  return found.sort((a, b) => a.line! - b.line! || a.column! - b.column!);
+}
+
+/** A source file's `@prose` markers that don't sit on their own line, read from the comment's
+ *  source, since its parse has no marker. */
+export function markerWarnings(root: string, path: string): Warning<StructureCode>[] {
+  if (!isSource(root, path) || extensionOf(path) === "md") return [];
+  const node = fileToNode(root, path);
+  return markers(path, node.source ?? "", node.comments ?? []);
 }
 
 /** @prose

@@ -28,7 +28,13 @@ import {
   PRESENCE_CODES,
   type PresenceCode,
 } from "./presence.js";
-import { STRUCTURE_CODES, structureWarnings, type StructureCode } from "./structure.js";
+import {
+  STRUCTURE_CODES,
+  markerWarnings,
+  structureFinders,
+  type Seen,
+  type StructureCode,
+} from "./structure.js";
 import { STYLE_CODES, textStyle, type StyleCode } from "./style.js";
 
 /** prose's other codes, about the docs in the bar and the build. */
@@ -45,14 +51,9 @@ export const PROSE_CODES: readonly ProseCode[] = [
 export type ProseCode = StructureCode | PresenceCode | StyleCode | (typeof OTHER_CODES)[number];
 export type WarningCode = MarkzCode | ProseCode;
 
-/** What one run of the check knows of the repository: its files, the folders that hold them, each
- *  linked page's heading ids, the page each written id was first stated on, and the exports its
- *  package ships, each read once. */
-export interface Run {
-  files: Set<string>;
-  folders: Set<string>;
-  ids: Map<string, Set<string>>;
-  stated: Map<string, string>;
+/** What one run of the check knows of the repository: what the structure checks have
+ *  [seen](structure.ts), and the exports its package ships, each read once. */
+export interface Run extends Seen {
   shipped?: Map<string, Map<string, number>>;
 }
 
@@ -74,9 +75,12 @@ export function fileWarnings(root: string, path: string, run: Run): Warning<Warn
   run.shipped ??= shippedExports(root, run.files);
   return [
     ...noProse(root, path),
-    ...findInFile(root, path, markzFindings),
-    ...findInFile(root, path, textStyle),
-    ...structureWarnings(root, path, run.files, run.folders, run.ids, run.stated),
+    ...findInFile<WarningCode>(root, path, [
+      markzFindings,
+      textStyle,
+      ...structureFinders(root, path, run),
+    ]),
+    ...markerWarnings(root, path),
     ...undocumentedExports(path, run.shipped, root),
   ].sort((a, b) => (a.line ?? 0) - (b.line ?? 0) || (a.column ?? 0) - (b.column ?? 0));
 }
