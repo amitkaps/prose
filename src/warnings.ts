@@ -12,7 +12,7 @@
  * ([style.ts](style.ts)).
  *
  * `prose build` prints them, `prose check` fails on them, and `prose .` lists a page's own at its
- * foot ([cli.ts](cli.ts)). The text is parsed again for them, apart from rendering, so a page is
+ * foot ([commands.ts](commands.ts)). The text is parsed again for them, apart from rendering, so a page is
  * rendered the same whether or not anyone asks.
  */
 import { execFileSync } from "node:child_process";

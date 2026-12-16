@@ -14,11 +14,12 @@
  * one id `main` has no test for.
  */
 import { execFileSync, spawnSync } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 import { markz } from "@amitkaps/markz/rules";
+import { COMMANDS } from "../src/commands.js";
 import { proseCommands, WRITTEN } from "../src/rules.js";
 
 const packed = mkdtempSync(join(tmpdir(), "prose-packed-"));
@@ -205,10 +206,8 @@ describe("prose rules", () => {
 
 describe("prose help", () => {
   it("states each command main runs in usage, and no other", () => {
-    const main = readFileSync("src/cli.ts", "utf8");
-    const run = [...main.matchAll(/argv\[0\] === "([a-z]+)"/g)].map((m) => m[1]);
     const stated = proseCommands().commands.map((c) => c.id);
-    expect(new Set([...run, "serve"])).toEqual(new Set(stated));
+    expect(new Set(COMMANDS)).toEqual(new Set(stated));
   });
 
   it("prints one command's section, and fails on one usage doesn't state", () => {
