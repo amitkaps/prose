@@ -74,7 +74,7 @@ export function proseRules(source: string = usage): Rules {
 }
 
 /** prose's rules, then markz's, which `prose rules <code>` finds a code in. */
-export const sets: Rules[] = compose(proseRules(), markz);
+export const sets = (): Rules[] => compose(proseRules(), markz);
 
 /** @prose
  * # markz's syntax, in short
@@ -96,10 +96,11 @@ export const WRITTEN = [
 ];
 
 /** prose's rules, then markz's syntax in short, as `prose rules` prints them. */
-export const short: Rules[] = compose(proseRules(), {
-  ...markz,
-  rules: markz.rules.filter((rule) => WRITTEN.includes(rule.id)),
-});
+export const short = (): Rules[] =>
+  compose(proseRules(), {
+    ...markz,
+    rules: markz.rules.filter((rule) => WRITTEN.includes(rule.id)),
+  });
 
 /** The line `prose rules` ends with, for markz's other rules. */
 export const MORE =
