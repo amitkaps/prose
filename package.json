@@ -34,20 +34,20 @@
     "test": "vp test --run",
     "test:browser": "pnpm run build && node tests/axe.ts && node tests/keyboard.ts",
     "prose": "node dist/cli.js",
-    "verify": "vp run --log grouped all",
+    "verify": "vp run --no-bail --log grouped all",
     "ship": "craftz deploy .prose",
     "pr": "craftz pr",
     "gone": "craftz gone",
     "craftz": "craftz"
   },
   "devDependencies": {
-    "@amitkaps/craftz": "0.42.0",
+    "@amitkaps/craftz": "0.43.0",
     "@amitkaps/markz": "0.10.0",
     "@playwright/test": "1.63.0",
     "@types/node": "26.6.12",
     "axe-core": "^4.14.1",
     "publint": "0.3.25",
-    "vite-plus": "1.10.0"
+    "vite-plus": "1.11.0"
   },
   "devEngines": {
     "packageManager": {
