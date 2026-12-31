@@ -14,8 +14,8 @@
  * What it can't see is what only the grammar knows. A `<` in a generic type is read as an
  * operator, for example.
  */
-import { lexJs } from "../lexer.js";
-import type { Span } from "./scan.js";
+import { lexJs, type Token } from "../lexer.js";
+import { type Colour, shift, type Span } from "./scan.js";
 
 const KEYWORDS = new Set(
   (
@@ -41,201 +41,250 @@ const OPERATORS = new Set([..."=+-*/%<>!&|^~?:".split(""), "++", "--"]);
 /** Names that can be a keyword in one place and a property or a variable in another. */
 const CONTEXTUAL = new Set(["as", "from", "get", "of", "set", "type", "is", "infer", "keyof"]);
 
-export function js(source: string): Span[] {
-  const tokens = lexJs(source);
-  const text = (k: number): string => {
-    const t = tokens[k];
-    return t ? source.slice(t.start, t.end) : "";
-  };
-  const spans: Span[] = [];
-  const add = (colour: Span["colour"], start: number, end: number): void => {
-    spans.push({ colour, start, end });
-  };
+/** The tokens, with what each name or operator needs to know of the ones beside it. */
+class Tokens {
+  readonly list: Token[];
+  readonly #source: string;
+
+  constructor(source: string) {
+    this.#source = source;
+    this.list = lexJs(source);
+  }
+
+  /** The text of the token at `k`, or `""` past either end. */
+  text(k: number): string {
+    const t = this.list[k];
+    return t ? this.#source.slice(t.start, t.end) : "";
+  }
+
+  /** Whether nothing sits between the token at `k` and the one after it. */
+  touches(k: number): boolean {
+    return this.list[k] !== undefined && this.list[k].end === this.list[k + 1]?.start;
+  }
+
   /** Whether `=` at `k` and `>` after it make one `=>`. */
-  const arrowAt = (k: number): boolean =>
-    text(k) === "=" && text(k + 1) === ">" && tokens[k]!.end === tokens[k + 1]!.start;
+  arrowAt(k: number): boolean {
+    return this.text(k) === "=" && this.text(k + 1) === ">" && this.touches(k);
+  }
+
   /** Whether the value starting at `k` is a function: `function`, or an arrow's parameters. */
-  const functionAt = (k: number): boolean => {
-    if (text(k) === "async") k++;
-    if (text(k) === "function") return true;
-    if (tokens[k]?.kind === "name") return arrowAt(k + 1);
-    if (text(k) !== "(") return false;
+  functionAt(k: number): boolean {
+    if (this.text(k) === "async") k++;
+    if (this.text(k) === "function") return true;
+    if (this.list[k]?.kind === "name") return this.arrowAt(k + 1);
+    if (this.text(k) !== "(") return false;
     let depth = 0;
-    for (let j = k; j < tokens.length && j < k + 200; j++) {
-      const t = text(j);
+    for (let j = k; j < this.list.length && j < k + 200; j++) {
+      const t = this.text(j);
       if (t === "(") depth++;
-      else if (t === ")" && --depth === 0) {
-        // A return type may sit between the parameters and the arrow.
-        for (let a = j + 1; a < j + 30 && a < tokens.length; a++) {
-          if (arrowAt(a)) return true;
-          if (text(a) === ";" || text(a) === "{") return false;
-        }
-        return false;
-      }
+      else if (t === ")" && --depth === 0) return this.#arrowAfter(j);
     }
     return false;
-  };
+  }
+
+  /** Whether an arrow follows the `)` at `k`. A return type may sit between them. */
+  #arrowAfter(k: number): boolean {
+    for (let a = k + 1; a < k + 30 && a < this.list.length; a++) {
+      if (this.arrowAt(a)) return true;
+      if (this.text(a) === ";" || this.text(a) === "{") return false;
+    }
+    return false;
+  }
 
   /** Whether the chain of names starting at `k`, like `log.push`, ends in a call. */
-  const callsAt = (k: number): boolean => {
-    while (tokens[k]?.kind === "name") {
-      if (text(k + 1) === "(") return true;
-      if (text(k + 1) === "?" && text(k + 2) === ".") k += 3;
-      else if (text(k + 1) === ".") k += 2;
+  callsAt(k: number): boolean {
+    while (this.list[k]?.kind === "name") {
+      if (this.text(k + 1) === "(") return true;
+      if (this.text(k + 1) === "?" && this.text(k + 2) === ".") k += 3;
+      else if (this.text(k + 1) === ".") k += 2;
       else return false;
     }
     return false;
-  };
+  }
 
-  // Names inside `import { … }` stay plain, and so do those in a `const { … }` pattern's
-  // defaults. `pattern` is the depth of the brackets a `const` pattern opened.
-  let importing = false;
-  let pattern = 0;
-  let generics = 0;
-  tokens.forEach((token, i) => {
-    const word = text(i);
-    const before = text(i - 1);
-    const after = text(i + 1);
-    const { start, end } = token;
-    switch (token.kind) {
-      case "comment": {
-        // A doc comment's tags, like `@param` or `@prose`, are keywords, as shiki colours them.
-        let at = start;
-        if (word.startsWith("/**")) {
-          for (const tag of word.matchAll(/(?<=^|[\s*{])@[\w-]+/g)) {
-            add("comment", at, start + tag.index);
-            add("keyword", start + tag.index, start + tag.index + tag[0].length);
-            at = start + tag.index + tag[0].length;
-          }
-        }
-        add("comment", at, end);
-        break;
-      }
-      case "number":
-        add("constant", start, end);
-        break;
-      case "regex": {
-        // A regex is a string, but its operators, anchors and flags are keywords, as shiki
-        // colours them. `\b` is an anchor too.
-        const close = word.lastIndexOf("/");
-        let inClass = false;
-        let at = start;
-        const keyword = (from: number, to: number): void => {
-          if (from > at) add("string", at, from);
-          add("keyword", from, to);
-          at = to;
-        };
-        for (let k = 1; k < close; k++) {
-          const c = word[k]!;
-          if (c === "\\") {
-            if (!inClass && /[bB]/.test(word[k + 1] ?? "")) keyword(start + k, start + k + 2);
-            k++;
-          } else if (c === "[") inClass = true;
-          else if (c === "]") inClass = false;
-          else if (!inClass && "^$*+?|".includes(c)) keyword(start + k, start + k + 1);
-          else if (!inClass && c === "{") {
-            const quantifier = /^\{\d+(?:,\d*)?\}/.exec(word.slice(k))?.[0];
-            if (quantifier) {
-              keyword(start + k, start + k + quantifier.length);
-              k += quantifier.length - 1;
-            }
-          }
-        }
-        add("string", at, start + close + 1);
-        if (close + 1 < word.length) add("keyword", start + close + 1, end);
-        break;
-      }
-      case "string": {
-        // A template's `${` and the `}` that closes it are coloured as keywords, as shiki does.
-        const open = word.startsWith("}") ? 1 : 0;
-        const close = word.endsWith("${") ? 2 : 0;
-        if (open) add("keyword", start, start + 1);
-        add("string", start + open, end - close);
-        if (close) add("keyword", end - 2, end);
-        break;
-      }
-      case "punct": {
-        const touching = tokens[i - 1]?.end === start;
-        // A `<` right after a name opens type arguments, like `Set<string>`. Those brackets stay
-        // plain, as shiki leaves them, where a comparison's `<` is an operator.
-        if (word === "<" && touching && tokens[i - 1]!.kind === "name") {
-          generics++;
-          break;
-        }
-        if (word === ">" && generics > 0 && !arrowAt(i - 1)) {
-          generics--;
-          break;
-        }
-        const spread =
-          word === "." &&
-          [i - 2, i - 1, i].some(
-            (k) => text(k) === "." && text(k + 1) === "." && text(k + 2) === ".",
-          );
-        if (spread) {
-          add("keyword", start, end);
-          break;
-        }
-        // The `?` of `?.` is part of the access, not an operator.
-        if (word === "?" && text(i + 1) === "." && tokens[i + 1]!.start === end) {
-          if (callsAt(i + 2)) add("function", start, end);
-          break;
-        }
-        if (pattern && (word === "{" || word === "[")) pattern++;
-        else if (pattern && (word === "}" || word === "]")) pattern--;
-        else if ((word === "{" || word === "[") && before === "const") pattern = 1;
-        if (word === ";" || word === "}") importing &&= word !== ";";
-        if (OPERATORS.has(word)) add("keyword", start, end);
-        else if (word === ",") add("punctuation", start, end);
-        // Each `.` of a chain that ends in a call is part of the call, as shiki colours it.
-        else if (word === "." && callsAt(i + 1)) add("function", start, end);
-        break;
-      }
-      case "name": {
-        if (word === "import" && before !== ".") importing = true;
-        if (word === "from") importing = false;
-        const property = before === "." && text(i - 2) !== ".";
-        const declared = before === "const" || before === "let" || before === "var";
-        if (property) {
-          if (after === "(") add("function", start, end);
-          else if (after === "." || BUILTINS.has(word)) add("constant", start, end);
-        } else if (word === "void" && /^[:<|]$/.test(before)) {
-          add("constant", start, end);
-        } else if (
-          KEYWORDS.has(word) &&
-          !(CONTEXTUAL.has(word) && /^[.:,)=(]$/.test(after)) &&
-          !(word === "from" && tokens[i + 1]?.kind !== "string")
-        ) {
-          add("keyword", start, end);
-        } else if (importing) {
-          break;
-        } else if (
-          after === "(" ||
-          before === "function" ||
-          ((declared || after === ":" || after === "=") && !arrowAt(i + 1) && functionAt(i + 2))
-        ) {
-          add("function", start, end);
-        } else if (BUILTINS.has(word) && after === "<") {
-          // A built-in given type arguments, like `Set<string>`, is a type.
-          add("function", start, end);
-        } else if (
-          CONSTANTS.has(word) ||
-          BUILTINS.has(word) ||
-          before === "const" ||
-          (pattern === 1 && before !== "=" && before !== ":") ||
-          /^[A-Z][A-Z0-9_]+$/.test(word) ||
-          after === "." ||
-          (after === "?" && text(i + 2) === ".") ||
-          (PRIMITIVES.has(word) && /^[:<|&,]$/.test(before))
-        ) {
-          add("constant", start, end);
-        } else if (/^[A-Z]/.test(word)) {
-          add("function", start, end);
-        }
-        break;
-      }
+  /** Whether the `.` at `k` is one of the three in `...`. */
+  spreadAt(k: number): boolean {
+    return [k - 2, k - 1, k].some((j) => [j, j + 1, j + 2].every((d) => this.text(d) === "."));
+  }
+}
+
+/** What the tokens so far have opened, which a name's colour depends on. */
+interface Open {
+  /** Inside `import { … }`, whose names stay plain. */
+  importing: boolean;
+  /** The depth of the brackets a `const { … }` pattern opened. Its defaults stay plain. */
+  pattern: number;
+  /** How many `<` of type arguments are open. */
+  generics: number;
+}
+
+/** @prose
+ * # Colouring each token
+ *
+ * A comment, a string and a regex are coloured from their own text. A name and an operator also
+ * need the tokens beside them, and what's open around them.
+ */
+export function js(source: string): Span[] {
+  const tokens = new Tokens(source);
+  const open: Open = { importing: false, pattern: 0, generics: 0 };
+  const spans: Span[] = [];
+  tokens.list.forEach(({ kind, start, end }, i) => {
+    const word = tokens.text(i);
+    if (kind === "comment") spans.push(...shift(comment(word), start));
+    else if (kind === "string") spans.push(...shift(string(word), start));
+    else if (kind === "regex") spans.push(...shift(regex(word), start));
+    else {
+      const colour =
+        kind === "number"
+          ? "constant"
+          : kind === "name"
+            ? name(tokens, i, open)
+            : punct(tokens, i, open);
+      if (colour) spans.push({ colour, start, end });
     }
   });
   return spans;
+}
+
+/** A doc comment's tags, like `@param` or `@prose`, are keywords, as shiki colours them. */
+function comment(word: string): Span[] {
+  const spans: Span[] = [];
+  let at = 0;
+  if (word.startsWith("/**")) {
+    for (const tag of word.matchAll(/(?<=^|[\s*{])@[\w-]+/g)) {
+      const end = tag.index + tag[0].length;
+      spans.push({ colour: "comment", start: at, end: tag.index });
+      spans.push({ colour: "keyword", start: tag.index, end });
+      at = end;
+    }
+  }
+  spans.push({ colour: "comment", start: at, end: word.length });
+  return spans;
+}
+
+/** A template's `${` and the `}` that closes it are coloured as keywords, as shiki does. */
+function string(word: string): Span[] {
+  const start = word.startsWith("}") ? 1 : 0;
+  const end = word.length - (word.endsWith("${") ? 2 : 0);
+  const spans: Span[] = [{ colour: "string", start, end }];
+  if (start) spans.unshift({ colour: "keyword", start: 0, end: start });
+  if (end < word.length) spans.push({ colour: "keyword", start: end, end: word.length });
+  return spans;
+}
+
+/** A regex is a string, but its operators, anchors and flags are keywords, as shiki colours
+ *  them. `\b` is an anchor too. */
+function regex(word: string): Span[] {
+  const spans: Span[] = [];
+  const close = word.lastIndexOf("/");
+  let inClass = false;
+  let at = 0;
+  for (let k = 1; k < close; k++) {
+    const c = word[k]!;
+    const length = inClass ? 0 : regexKeyword(word, k);
+    if (length) {
+      if (k > at) spans.push({ colour: "string", start: at, end: k });
+      at = k + length;
+      spans.push({ colour: "keyword", start: k, end: at });
+      k = at - 1;
+    } else if (c === "\\") k++;
+    else if (c === "[") inClass = true;
+    else if (c === "]") inClass = false;
+  }
+  spans.push({ colour: "string", start: at, end: close + 1 });
+  if (close + 1 < word.length) {
+    spans.push({ colour: "keyword", start: close + 1, end: word.length });
+  }
+  return spans;
+}
+
+const REGEX_KEYWORD = /\\[bB]|[$^*+?|]|\{\d+(?:,\d*)?\}/y;
+
+/** The length of the operator, anchor or quantifier at `k`, outside a class, or 0. */
+function regexKeyword(word: string, k: number): number {
+  REGEX_KEYWORD.lastIndex = k;
+  return REGEX_KEYWORD.exec(word)?.[0].length ?? 0;
+}
+
+function punct(tokens: Tokens, i: number, open: Open): Colour | null {
+  const word = tokens.text(i);
+  // A `<` right after a name opens type arguments, like `Set<string>`. Those brackets stay
+  // plain, as shiki leaves them, where a comparison's `<` is an operator.
+  if (word === "<" && tokens.touches(i - 1) && tokens.list[i - 1]!.kind === "name") {
+    open.generics++;
+    return null;
+  }
+  if (word === ">" && open.generics > 0 && !tokens.arrowAt(i - 1)) {
+    open.generics--;
+    return null;
+  }
+  if (word === "." && tokens.spreadAt(i)) return "keyword";
+  // The `?` of `?.` is part of the access, not an operator.
+  if (word === "?" && tokens.text(i + 1) === "." && tokens.touches(i)) {
+    return tokens.callsAt(i + 2) ? "function" : null;
+  }
+  if (word === "{" || word === "[") {
+    if (open.pattern) open.pattern++;
+    else if (tokens.text(i - 1) === "const") open.pattern = 1;
+  }
+  if ((word === "}" || word === "]") && open.pattern) open.pattern--;
+  if (word === ";") open.importing = false;
+  if (OPERATORS.has(word)) return "keyword";
+  if (word === ",") return "punctuation";
+  // Each `.` of a chain that ends in a call is part of the call, as shiki colours it.
+  return word === "." && tokens.callsAt(i + 1) ? "function" : null;
+}
+
+function name(tokens: Tokens, i: number, open: Open): Colour | null {
+  const word = tokens.text(i);
+  const before = tokens.text(i - 1);
+  const after = tokens.text(i + 1);
+  if (word === "import" && before !== ".") open.importing = true;
+  if (word === "from") open.importing = false;
+  if (before === "." && tokens.text(i - 2) !== ".") {
+    if (after === "(") return "function";
+    return after === "." || BUILTINS.has(word) ? "constant" : null;
+  }
+  if (word === "void" && /^[:<|]$/.test(before)) return "constant";
+  if (isKeyword(tokens, i)) return "keyword";
+  if (open.importing) return null;
+  if (isFunction(tokens, i)) return "function";
+  // A built-in given type arguments, like `Set<string>`, is a type.
+  if (BUILTINS.has(word) && after === "<") return "function";
+  if (isConstant(tokens, i, open)) return "constant";
+  return /^[A-Z]/.test(word) ? "function" : null;
+}
+
+function isKeyword(tokens: Tokens, i: number): boolean {
+  const word = tokens.text(i);
+  if (!KEYWORDS.has(word)) return false;
+  if (word === "from" && tokens.list[i + 1]?.kind !== "string") return false;
+  return !(CONTEXTUAL.has(word) && /^[.:,)=(]$/.test(tokens.text(i + 1)));
+}
+
+/** A name that's called, or that names a function where it's declared or set. */
+function isFunction(tokens: Tokens, i: number): boolean {
+  const before = tokens.text(i - 1);
+  const after = tokens.text(i + 1);
+  if (after === "(" || before === "function") return true;
+  const named = /^(?:const|let|var)$/.test(before) || after === ":" || after === "=";
+  return named && !tokens.arrowAt(i + 1) && tokens.functionAt(i + 2);
+}
+
+function isConstant(tokens: Tokens, i: number, open: Open): boolean {
+  const word = tokens.text(i);
+  const before = tokens.text(i - 1);
+  const after = tokens.text(i + 1);
+  return (
+    CONSTANTS.has(word) ||
+    BUILTINS.has(word) ||
+    before === "const" ||
+    (open.pattern === 1 && before !== "=" && before !== ":") ||
+    /^[A-Z][A-Z0-9_]+$/.test(word) ||
+    after === "." ||
+    (after === "?" && tokens.text(i + 2) === ".") ||
+    (PRIMITIVES.has(word) && /^[:<|&,]$/.test(before))
+  );
 }
 
 /** JSON and JSONC: a key is coloured as a keyword, as shiki does, and other strings as strings. */
