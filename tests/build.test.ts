@@ -83,6 +83,12 @@ describe("build: tests/fixtures/simple", () => {
     expect(html).toContain('<link rel="canonical" href="/">');
   });
 
+  it("has a host that reads _redirects answer a README.md with a 301, so no page is drawn", () => {
+    expect(readFileSync(join(out, "_redirects"), "utf-8")).toBe(
+      "/README.md / 301\n/*/README.md /:splat/ 301\n",
+    );
+  });
+
   it("puts the rail on every page, and a source page's blocks", () => {
     for (const page of shown())
       expect(readFileSync(join(out, page), "utf-8")).toContain('<nav class="rail"');
@@ -257,5 +263,30 @@ describe("build: a repository", () => {
       rmSync(join(root, ".env"));
       git(root, "checkout", "--", ".gitignore");
     }
+  });
+});
+
+describe("build: links to a folder's README.md", () => {
+  it("go to the folder's page, not through the page that redirects", async () => {
+    const root = temp("prose-build-readme-");
+    mkdirSync(join(root, "src"));
+    writeFileSync(
+      join(root, "README.md"),
+      "# Demo\n\nSee [src](src/README.md), [its files](src/README.md#files), [this](README.md) and [another](https://example.com/README.md).\n",
+    );
+    writeFileSync(
+      join(root, "src/README.md"),
+      "# Source\n\nBack [up](../README.md).\n\n## Files\n",
+    );
+    git(root, "init", "-q");
+    git(root, "add", "-A");
+    git(root, "commit", "-q", "-m", "first");
+    const { out } = await build(root, { out: join(temp("prose-build-readme-out-"), "site") });
+    const top = readFileSync(join(out, "index.html"), "utf-8");
+    expect(top).toContain('<a href="src/">src</a>');
+    expect(top).toContain('<a href="src/#files">its files</a>');
+    expect(top).toContain('<a href="./">this</a>');
+    expect(top).toContain('href="https://example.com/README.md"');
+    expect(readFileSync(join(out, "src/index.html"), "utf-8")).toContain('<a href="../">up</a>');
   });
 });

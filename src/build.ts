@@ -70,6 +70,10 @@ function tryGit(root: string, args: string[]): string | null {
  * The one clash is a source file named `index.html`, whose address is its folder's page. So its
  * page is `index.html.html`, and links to it say so (`linkIndexPages`). A folder's `README.md` is
  * a page that redirects to the folder's, as the server's 301 does (`redirectPage`).
+ *
+ * The browser draws that page for a moment, a lone link on white. So a reader should rarely meet
+ * it. The site's own links go straight to the folder (`linkFolders`), and a host that reads
+ * `_redirects` answers with a 301 instead (`REDIRECTS`).
  */
 function pageFile(path: string): string {
   return path === "" || path.endsWith("/") ? `${path}index.html` : `${path}.html`;
@@ -84,8 +88,16 @@ function linkIndexPages(html: string): string {
   );
 }
 
+/** Points links at a folder's `README.md` to the folder's page, which is where it redirects. */
+function linkFolders(html: string): string {
+  return html.replace(
+    /href="((?:[^"#:]*\/)?)README\.md(#[^"]*)?"/g,
+    (_, folder: string, hash = "") => `href="${folder || "./"}${hash}"`,
+  );
+}
+
 /** What a static host serves where the server would redirect: a folder's `README.md` goes to the
- *  folder's page, since a host can't answer with a 301 of its own. */
+ *  folder's page. It's for a host that doesn't read `_redirects`. */
 function redirectPage(location: string): string {
   const to = escapeHtml(location);
   return `<!doctype html>\n<meta charset="utf-8">\n<title>Redirecting</title>\n<link rel="canonical" href="${to}">\n<meta http-equiv="refresh" content="0; url=${to}">\n<p><a href="${to}">${to}</a></p>\n`;
@@ -100,6 +112,10 @@ function redirectPage(location: string): string {
  * and its pages still work.
  */
 const HEADERS = "/assets/*\n  Cache-Control: public, max-age=31536000, immutable\n";
+
+/** Sends a folder's `README.md` to the folder with a 301, on a host that reads `_redirects`, as
+ *  Cloudflare does. Two rules cover every folder, so no site reaches the host's limit on rules. */
+const REDIRECTS = "/README.md / 301\n/*/README.md /:splat/ 301\n";
 
 /** Every folder that holds a listed file, with its slash: `src/`, `src/lib/`. */
 function folders(files: string[]): string[] {
@@ -201,7 +217,9 @@ export async function build(dir: string, options: BuildOptions = {}): Promise<Bu
       mkdirSync(dirname(target), { recursive: true });
       writeFileSync(
         target,
-        route.status === 301 ? redirectPage(route.location) : linkIndexPages(route.html),
+        route.status === 301
+          ? redirectPage(route.location)
+          : linkFolders(linkIndexPages(route.html)),
       );
     }
     for (const asset of BUILT_ASSETS) {
@@ -210,6 +228,7 @@ export async function build(dir: string, options: BuildOptions = {}): Promise<Bu
       writeFileSync(target, asset.body);
     }
     writeFileSync(join(out, "_headers"), HEADERS);
+    writeFileSync(join(out, "_redirects"), REDIRECTS);
     return { out, pages: paths.length, version, warnings };
   } finally {
     rmSync(snapshot, { recursive: true, force: true });

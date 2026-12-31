@@ -60,7 +60,7 @@ The folder is plain static files, and any static host can serve it. Point the ho
 - **Addresses without `.html`.** The page for `/src/store.ts` is `src/store.ts.html`, and the host should serve it there with no redirect.
 - **A 404 page.** The build writes `404.html`, with the file tree, for any missing address.
 
-The build also writes a `_headers` file, which Cloudflare and Netlify read. It caches the shared stylesheet and script in `/assets/` for good. Deploying is the host's job, and prose has no command for it. This repository's own site, on Cloudflare, is set up in [development.md](development.md#the-site).
+The build also writes a `_headers` file, which Cloudflare and Netlify read. It caches the shared stylesheet and script in `/assets/` for good. A `_redirects` file sends a folder's `README.md` address to the folder's page with a 301, on a host like Cloudflare that reads its rules. Any other host serves a small page that redirects. Deploying is the host's job, and prose has no command for it. This repository's own site, on Cloudflare, is set up in [development.md](development.md#the-site).
 
 ## Warnings
 
