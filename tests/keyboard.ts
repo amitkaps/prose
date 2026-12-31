@@ -37,8 +37,8 @@ interface Stop {
 /** What's focused, where it is on the page, and whether a reader can see it and its ring. */
 function focused(page: Page): Promise<Stop | null> {
   return page.evaluate((regions) => {
-    const el = document.activeElement as HTMLElement | null;
-    if (!el || el === document.body) return null;
+    const el = document.activeElement;
+    if (!(el instanceof HTMLElement) || el === document.body) return null;
     // The dock's checkbox is hidden, and its label shows its focus.
     const shown = el.id === "dock" ? document.querySelector<HTMLElement>("label.dock")! : el;
     const box = shown.getBoundingClientRect();
@@ -120,7 +120,7 @@ const CHECKS: Record<string, (page: Page, width: number) => Promise<string>> = {
     const before = page.url();
     await folder.focus();
     await page.keyboard.press("Enter");
-    const opened = await folder.evaluate((el) => (el.parentElement as HTMLDetailsElement).open);
+    const opened = await folder.evaluate((el) => el.closest("details")?.open);
     await page.keyboard.press("Enter");
     if (!opened) return "Enter doesn't open a folder in the tree";
     return page.url() === before ? "" : "a folder's row left the page";

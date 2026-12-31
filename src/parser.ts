@@ -231,11 +231,12 @@ function markupParts(
   let last = 0;
   let match: RegExpExecArray | null;
   while ((match = tagRe.exec(source))) {
-    if (!match[1]) continue;
-    const [full, tagName, inner] = match as unknown as [string, string, string];
+    const [full, kind, inner = ""] = match;
+    // A comment, which stays in the markup around it.
+    if (kind !== "script" && kind !== "style") continue;
     const inside = match.index + full.indexOf(inner);
     parts.push({ kind: "markup", start: last, end: match.index });
-    parts.push({ kind: tagName as "script" | "style", start: inside, end: inside + inner.length });
+    parts.push({ kind, start: inside, end: inside + inner.length });
     last = match.index + full.length;
   }
   parts.push({ kind: "markup", start: last, end: source.length });

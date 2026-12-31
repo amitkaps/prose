@@ -5,8 +5,10 @@
  * scroll come back on the first frame, instead of jumping after it. If the current file is out of
  * view, it's scrolled to the middle. The rail saves its state as the page is left.
  */
-{
-  const rail = /** @type {HTMLElement} */ (document.querySelector(".rail"));
+(() => {
+  /** @type {HTMLElement | null} */
+  const rail = document.querySelector(".rail");
+  if (!rail) return;
   try {
     /** @type {unknown} */
     const saved = JSON.parse(sessionStorage.getItem("prose:rail") || "null");
@@ -47,4 +49,4 @@
       // Storage the browser blocks forgets the rail, and the next page draws it afresh.
     }
   });
-}
+})();
