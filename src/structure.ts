@@ -82,7 +82,7 @@ function links(
         if (type !== "link" && type !== "image") return true;
         const { destination, expressions } = doc.data(node, type);
         if (expressions.length || /^([a-z][\w+.-]*:|\/)/i.test(destination)) return true;
-        const [where, fragment] = destination.split("#", 2) as [string, string?];
+        const [where = "", fragment] = destination.split("#", 2);
         const target = targetOf(path, decode(where.replace(/\?.*$/, "")));
         if (target === null) return true;
         const start = doc.start(node);

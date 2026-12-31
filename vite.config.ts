@@ -124,6 +124,8 @@ export default defineConfig({
       "typescript/no-unsafe-member-access": "error",
       "typescript/no-unsafe-call": "error",
       "typescript/no-unnecessary-type-parameters": "error",
+      // prose's own. A cast claims a type nobody checked, so a value is narrowed where it's read.
+      "typescript/no-unsafe-type-assertion": "error",
     },
   },
 

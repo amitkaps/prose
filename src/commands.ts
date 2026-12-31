@@ -42,10 +42,12 @@ const show = (markdown: string): void =>
   );
 
 function version(): string {
-  const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf-8")) as {
-    version: string;
-  };
-  return pkg.version;
+  const file = new URL("../package.json", import.meta.url);
+  const pkg: unknown = JSON.parse(readFileSync(file, "utf-8"));
+  if (pkg && typeof pkg === "object" && "version" in pkg && typeof pkg.version === "string") {
+    return pkg.version;
+  }
+  throw new Error(`${file.pathname} has no version`);
 }
 
 /** `prose: warning: docs/x.md:3:5: reference-link: …`, on stderr. */

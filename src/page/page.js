@@ -34,10 +34,7 @@
       b.setAttribute("aria-pressed", String((b.dataset.mode === "prose") === proseOnly));
     }
     for (const run of runs) {
-      /** @type {HTMLElement} */ (run.querySelector(".code-head")).setAttribute(
-        "aria-expanded",
-        String(isOpen(run)),
-      );
+      run.querySelector(".code-head")?.setAttribute("aria-expanded", String(isOpen(run)));
     }
   };
   for (const b of modes) {
@@ -54,7 +51,7 @@
     });
   }
   for (const run of runs) {
-    /** @type {HTMLElement} */ (run.querySelector(".code-head")).addEventListener("click", () => {
+    run.querySelector(".code-head")?.addEventListener("click", () => {
       run.classList.toggle(root.classList.contains("prose-only") ? "opened" : "closed");
       sync();
     });
@@ -92,9 +89,11 @@
   const links = [...tocLinks];
   /** @type {HTMLElement | null} */
   const section = document.querySelector(".where .section");
-  const rail = /** @type {HTMLElement} */ (document.getElementById("rail"));
+  const rail = document.getElementById("rail");
   /** @type {HTMLElement | null} */
-  const pane = rail.querySelector(".toc-rail");
+  const bar = document.querySelector(".bar");
+  /** @type {HTMLElement | null} */
+  const pane = document.querySelector(".toc-rail");
   /** @type {string | undefined} */
   let shown;
   /** @param {HTMLAnchorElement} a */
@@ -105,8 +104,7 @@
   let frame = 0;
   const mark = () => {
     frame = 0;
-    const line =
-      /** @type {HTMLElement} */ (document.querySelector(".bar")).offsetHeight + innerHeight * 0.15;
+    const line = (bar?.offsetHeight ?? 0) + innerHeight * 0.15;
     let current = targets[0]?.id;
     for (const t of targets) {
       if (t.getBoundingClientRect().top > line) break;
@@ -127,10 +125,8 @@
       const reached = (targets[0]?.getBoundingClientRect().top ?? Infinity) <= line;
       section.hidden = !reached;
       const named = links.find((a) => idOf(a) === current);
-      if (reached && named) {
-        /** @type {HTMLButtonElement} */ (section.querySelector("button")).textContent =
-          named.textContent;
-      }
+      const button = section.querySelector("button");
+      if (reached && named && button) button.textContent = named.textContent;
     }
   };
   if (targets.length) {
@@ -144,14 +140,16 @@
     mark();
   }
   section?.querySelector("button")?.addEventListener("click", () => {
-    if (matchMedia("(max-width: 62rem)").matches) rail.showPopover();
-    else /** @type {HTMLInputElement} */ (document.getElementById("dock")).checked = false;
+    const dock = document.getElementById("dock");
+    if (matchMedia("(max-width: 62rem)").matches) rail?.showPopover();
+    else if (dock instanceof HTMLInputElement) dock.checked = false;
+    /** @type {HTMLElement | null | undefined} */
     const link = pane?.querySelector("a.here") ?? pane?.querySelector("a");
-    /** @type {HTMLElement | null | undefined} */ (link)?.focus();
+    link?.focus();
   });
-  for (const a of rail.querySelectorAll(".toc-rail a")) {
+  for (const a of pane?.querySelectorAll("a") ?? []) {
     a.addEventListener("click", () => {
-      if (rail.matches(":popover-open")) rail.hidePopover();
+      if (rail?.matches(":popover-open")) rail.hidePopover();
     });
   }
 }
