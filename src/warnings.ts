@@ -115,17 +115,16 @@ export function unchecked(repo: string, files: string[]): Set<string> {
 }
 
 /** Every warning in a repository's text, in file order. The bar's own come first, and a markz
- *  warning they already name isn't repeated. The files are read from `root`, and their
- *  attributes from `repo`, which a build's export doesn't have. */
+ *  warning they already name isn't repeated. A build passes what's `skipped`, since its export has
+ *  no git to ask, and `check` does, to ask git only once. */
 export function contentWarnings(
   root: string,
   files: string[],
-  repo: string = root,
+  skipped: Set<string> = unchecked(root, files),
 ): Warning<WarningCode>[] {
   const found: Warning<WarningCode>[] = [];
   docsNav(root, files, found);
   const named = new Set(found.map((w) => `${w.path}:${w.line}:${w.code}`));
-  const skipped = unchecked(repo, files);
   const run = newRun(files);
   const checked = files.filter((path) => !skipped.has(path));
   found.push(...noReadme(root, checked, run.files));
@@ -142,10 +141,10 @@ export function contentWarnings(
 export function checkedCount(
   root: string,
   files: string[],
-  repo: string = root,
+  skipped: Set<string> = unchecked(root, files),
 ): { checked: number; left: number } {
   const readable = files.filter((path) => isSource(root, path));
-  const left = unchecked(repo, readable).size;
+  const left = readable.filter((path) => skipped.has(path)).length;
   return { checked: readable.length - left, left };
 }
 

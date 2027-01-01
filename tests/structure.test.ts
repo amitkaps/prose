@@ -28,7 +28,8 @@ describe("structure warnings", () => {
         "",
         "[Usage](docs/usage.md#checks), [src](src/), [up](./), [site](https://example.com),",
         "[about](/about), [line](src/a.ts#L4), [out](../elsewhere.md), [adding](src/a.ts#adding),",
-        "[again](src/a.ts#adding-1), [gone](docs/gone.md), [nowhere](docs/usage.md#nowhere).",
+        "[again](src/a.ts#adding-1), [gone](docs/gone.md), [nowhere](docs/usage.md#nowhere),",
+        "[again and again](src/a.ts#adding-2), [raw](docs/raw.md#by-hand), [span](src/e.ts#a-span).",
         "",
       ].join("\n"),
       "docs/usage.md": "# Usage\n\n## Checks\n\n#### Too deep\n\n[Top](#usage), [lost](#lost).\n",
@@ -50,6 +51,8 @@ describe("structure warnings", () => {
       "src/d.ts":
         "/**\n * @prose\n * # D\n *\n * Its marker on the line after.\n */\n" +
         "/**\n * @prose Text on the marker's line.\n */\n",
+      "docs/raw.md": '# Raw\n\n```=html\n<div id="by-hand"></div>\n```\n',
+      "src/e.ts": comment("# E", "", "A [`span`]{#a-span} with an id."),
       "config.yaml": "# @prose Prose on the marker's line.\nkey: value\n",
       "docs/ids.md":
         "# Ids\n\n{#shared}\n## Shared\n\n- [`one-id`]{#one-id}: Stated here.\n- [Bad]{#Bad_Id}: Not kebab case.\n",
@@ -68,6 +71,8 @@ describe("structure warnings", () => {
     expect(found.filter((w) => w.startsWith("README.md"))).toEqual([
       "README.md:5 broken-link",
       "README.md:5 broken-anchor",
+      // `#adding-2`, since the file has two. The raw block's id and the span's are there.
+      "README.md:6 broken-anchor",
     ]);
     expect(found).toContain("docs/usage.md:7 broken-anchor");
   });

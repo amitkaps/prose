@@ -14,7 +14,7 @@
 import { dirname, posix } from "node:path";
 import { headings, ids as idsIn, walk, type Document } from "@amitkaps/markz";
 import type { ProseComment } from "./parser.js";
-import { markdownBody, sourceBody } from "./render.js";
+import { markdownBody, pageIds, sourceBody } from "./render.js";
 import { extensionOf, fileToNode, isSource } from "./tree.js";
 import { position, type Finder, type Found, type Warning } from "./place.js";
 
@@ -59,9 +59,12 @@ export function markerWarnings(root: string, path: string): Warning<StructureCod
 /** @prose
  * # Links
  *
- * A relative link reaches a file or folder in the repository, and its `#fragment` a heading on
- * that page. The ids are the page's own, as it renders, so a link lands where a reader's click
- * would.
+ * A relative link reaches a file or folder in the repository, and its `#fragment` an id on that
+ * page.
+ *
+ * The ids are read from the page's text, which is quicker than rendering it. Only when one isn't
+ * there is the page rendered, since a raw HTML block can hold an id markz doesn't read. So a
+ * warning is about the page as a reader gets it.
  *
  * A link with a scheme, a site path like `/about`, or a path out of the repository isn't checked,
  * since prose can't see where it goes. Neither is a GitHub line, like `#L42`, or a fragment on a
@@ -99,7 +102,7 @@ function links(
         if (!id || /^L\d+(-L?\d+)?$/.test(id)) return true;
         const page = files.has(target) ? target : posix.join(target, "README.md");
         if (!files.has(page) || !isSource(root, page)) return true;
-        if (!idsOf(root, page, ids).has(id)) {
+        if (!hasId(root, page, id, ids)) {
           found.push({
             code: "broken-anchor",
             message: `link to \`#${fragment}\`, which no id in \`${page}\` has`,
@@ -130,16 +133,18 @@ function decode(text: string): string {
   }
 }
 
-/** Every id on a file's page, rendered once a run. */
-function idsOf(root: string, page: string, ids: Map<string, Set<string>>): Set<string> {
+/** Whether a file's page has an id. Its ids are read once a run. */
+function hasId(root: string, page: string, id: string, ids: Map<string, Set<string>>): boolean {
   let found = ids.get(page);
-  if (!found) {
-    const node = fileToNode(root, page);
-    const body = extensionOf(page) === "md" ? markdownBody(node) : sourceBody(node);
-    found = new Set([...body.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]!));
-    ids.set(page, found);
-  }
-  return found;
+  if (!found) ids.set(page, (found = pageIds(fileToNode(root, page))));
+  return found.has(id) || renderedIds(root, page).has(id);
+}
+
+/** Every id on a file's page as it renders, with those in a raw HTML block. */
+function renderedIds(root: string, page: string): Set<string> {
+  const node = fileToNode(root, page);
+  const body = extensionOf(page) === "md" ? markdownBody(node) : sourceBody(node);
+  return new Set([...body.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]!));
 }
 
 /** @prose

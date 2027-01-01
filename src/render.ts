@@ -8,7 +8,7 @@
  * What each page shows is [reading](../docs/reading.md#pages). Markdown goes through markz, in
  * docs and in prose comments alike, and code goes through [highlight.ts](highlight.ts).
  */
-import { html as markz, parse } from "@amitkaps/markz";
+import { html as markz, ids, parse } from "@amitkaps/markz";
 import { accentHue, favicon } from "./accent.js";
 import { LIVE, SCRIPT, STYLE } from "./assets.js";
 import modeScript from "./page/mode.js?built";
@@ -255,12 +255,33 @@ const HEADING_ID_RE = /<(h[1-6]) id="([^"]+)">/g;
 /** Gives each heading an id not yet `used` on the page, adding `-1`, `-2` to a repeat as markz
  *  does within one text. */
 function uniqueIds(html: string, used: Set<string>): string {
-  return html.replace(HEADING_ID_RE, (_, tag: string, id: string) => {
-    let unique = id;
-    for (let n = 1; used.has(unique); n++) unique = `${id}-${n}`;
-    used.add(unique);
-    return `<${tag} id="${unique}">`;
-  });
+  return html.replace(
+    HEADING_ID_RE,
+    (_, tag: string, id: string) => `<${tag} id="${uniqueId(id, used)}">`,
+  );
+}
+
+function uniqueId(id: string, used: Set<string>): string {
+  let unique = id;
+  for (let n = 1; used.has(unique); n++) unique = `${id}-${n}`;
+  used.add(unique);
+  return unique;
+}
+
+/** The ids on a file's page, from its parsed text, so nothing is rendered. An id inside a raw HTML
+ *  block isn't one of them, since markz doesn't read what's in it. */
+export function pageIds(node: TreeNode): Set<string> {
+  if (!node.comments) return new Set(ids(parse(node.prose ?? "")).map(({ id }) => id));
+  const headings = new Set<string>();
+  const others: string[] = [];
+  for (const { body } of node.comments) {
+    const doc = parse(body);
+    for (const { id, node: at } of ids(doc)) {
+      if (doc.type(at) === "heading") uniqueId(id, headings);
+      else others.push(id);
+    }
+  }
+  return new Set([...headings, ...others]);
 }
 
 /** Puts the `#` link to a comment's first heading inside that heading, on its line at its size. */

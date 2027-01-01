@@ -4,7 +4,7 @@ The `@prose` convention and the read-only command work, and this repository is r
 
 ## Next, in order
 
-- [ ] **`broken-anchor` from markz's ids.** It collects a page's ids from its rendered HTML. A Markdown page could take them from markz's `ids` instead, as the other tools read their docs. A source page still needs the HTML, since `uniqueIds` changes ids as it renders.
+Nothing is queued. The next step comes from [Later](#later), or from what the repositories need.
 
 ## Where it is
 

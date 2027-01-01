@@ -23,7 +23,7 @@ import { projectName, repoUrl } from "./repo.js";
 import { notFoundPage, renderRoute, type Site } from "./server.js";
 import { walkFiles } from "./tree.js";
 import type { Warning } from "./place.js";
-import { contentWarnings, type WarningCode } from "./warnings.js";
+import { contentWarnings, unchecked, type WarningCode } from "./warnings.js";
 
 /** How `build` writes a site. */
 export interface BuildOptions {
@@ -206,7 +206,7 @@ export async function build(dir: string, options: BuildOptions = {}): Promise<Bu
       repo: repoUrl(root),
       nav: docsNav(snapshot, files),
     };
-    warnings.push(...contentWarnings(snapshot, files, root));
+    warnings.push(...contentWarnings(snapshot, files, unchecked(root, files)));
     const paths = ["", ...folders(files), ...files];
     // Written first, so a source file named `404` keeps its page.
     writeFileSync(join(out, "404.html"), notFoundPage(site));
