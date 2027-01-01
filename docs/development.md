@@ -41,13 +41,17 @@ The review that added the checks ruled out three things:
 
 ## Release
 
-The browser checks have run on the release pull request, so there is nothing to run first. prose releases the way every package does, as [craftz's rules](https://craftz.amitkaps.com/docs/rules.md#releases) sets out. From this folder, `pnpm craftz release X.Y.Z` opens the pull request that bumps `version`. Its description goes above the release's generated notes.
+prose releases the way every package does, as [craftz's rules](https://craftz.amitkaps.com/docs/rules.md#releases) set out. These steps run from this folder, in order.
 
-```sh
-pnpm craftz release 0.9.0 --notes "What changed for users …"
-```
+1. Update the summary of [plan.md](plan.md) to name the new version, with no step ticked, and merge it. `craftz release` stops otherwise. Below 1.0, a `breaking` change since the last release takes the next minor version.
+2. Run `pnpm craftz release X.Y.Z --notes "…"`, with what to change when upgrading as the notes. They go above the list of pull requests, which GitHub writes from their labels ([notes.yml](../.github/notes.yml)).
+3. The pull request it opens merges once CI passes, and that is the release. The `release` workflow then stages the version on npm, tags the commit and publishes the GitHub release.
+4. Wait for the `browser` workflow, which the merge starts and which takes about two minutes. `pnpm gone` says how it ended. If it failed, don't approve the version. Fix the cause and release the next one.
+5. Approve the staged version on npmjs.com with 2FA. Nobody can install it until then.
 
-Merging it is the release, and the `release` workflow does the rest. Then approve the staged version on npmjs.com. The notes are generated from the pull requests' labels (`.github/release.yml`), so there's no changelog file to keep. The site needs no step of its own, because Cloudflare builds it from `main` ([the site](#the-site)).
+The browser checks run on the merge, not on the pull request, so nothing but step 4 holds a version that fails them. To know sooner, run `pnpm run test:browser` before step 2.
+
+The site needs no step of its own, because Cloudflare builds it from `main` ([the site](#the-site)). Each tool that runs prose takes the new version through craftz's next release.
 
 ## The site
 
