@@ -46,7 +46,7 @@ A rule is a list item in a doc that opens with its id, like [`summary-first`](us
 
 [`prose outline`](usage.md#outline) prints every file in the repository with its summary, when someone asks for the whole map. Nothing writes it to a file, and no rule tells an agent to read it.
 
-**Evidence.** Agents find their way without it. Across 21 sessions on craftz and a private application, an agent found the same files with the outline imported, left out or named in a bullet, and an import cost 6k to 20k tokens in every session. It was then an `outline.md` that `pnpm pr` and `pnpm gone` wrote and `AGENTS.md` named. Of 18 later sessions, 3 opened it and 7 filtered it out of their searches. So the file went, with the steps that kept it current.
+**Evidence.** Agents find their way without it. Across 21 sessions on craftz and a private application, an agent found the same files with the outline imported, left out or named in a bullet. An import cost 6k to 20k tokens in every session. It was then an `outline.md` that `pnpm pr` and `pnpm gone` wrote and `AGENTS.md` named. Of 18 later sessions, 3 opened it and 7 filtered it out of their searches. So the file went, with the steps that kept it current.
 
 ### The renderer
 
