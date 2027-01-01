@@ -30,14 +30,8 @@ export interface Warning<Code extends string> {
  *  finding a line, as a compiler writes it, so an editor's terminal links the place. The line is
  *  markz's, so every tool built on it prints the same. */
 export function formatWarning(w: Warning<string>): string {
-  const { path: file, instead, ...rest } = w;
-  return finding({
-    tool: "prose",
-    level: "warning",
-    ...(file === undefined ? {} : { file }),
-    ...(instead === undefined ? {} : { instead }),
-    ...rest,
-  });
+  const { path: file, ...rest } = w;
+  return finding({ tool: "prose", level: "warning", file, ...rest });
 }
 
 /** The 1-based line and column of `offset` in `text`. */
