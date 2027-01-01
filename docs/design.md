@@ -44,9 +44,9 @@ A rule is a list item in a doc that opens with its id, like [`summary-first`](us
 
 ### The outline
 
-[`prose outline`](usage.md#outline) writes `outline.md`, every file in the repository with its summary. `pnpm pr` and `pnpm gone` write it, and git ignores it. `AGENTS.md` names it, and an agent opens the part for the folder it expects to work in.
+[`prose outline`](usage.md#outline) prints every file in the repository with its summary, when someone asks for the whole map. Nothing writes it to a file, and no rule tells an agent to read it.
 
-**Evidence.** Agents never ran the map grep the rules told them to, so the map had to be put in front of them. Across 21 sessions on craftz and a private application, an agent found the same files with the outline imported, left out or named in a bullet. None opened it unprompted, and an import cost 6k to 20k tokens in every session for nothing. So `AGENTS.md` names it, and the headers stay as they are.
+**Evidence.** Agents find their way without it. Across 21 sessions on craftz and a private application, an agent found the same files with the outline imported, left out or named in a bullet. An import cost 6k to 20k tokens in every session. It was then an `outline.md` that `pnpm pr` and `pnpm gone` wrote and `AGENTS.md` named. Of 18 later sessions, 3 opened it and 7 filtered it out of their searches. So the file went, with the steps that kept it current.
 
 ### The renderer
 
@@ -56,7 +56,7 @@ A rule is a list item in a doc that opens with its id, like [`summary-first`](us
 
 ### What's shown, and what isn't
 
-The checks, the rules and the docs have shown their worth in use. That agents find their way better, and that the human's model stays more reliable, is still the hypothesis. The outline was the first test of it, and it showed no gain from loading the map.
+The checks, the rules and the docs have shown their worth in use. That agents find their way better, and that the human's model stays more reliable, is still the hypothesis. The outline was the first test of it, and it showed no gain.
 
 ## The trade-offs
 
@@ -72,7 +72,7 @@ Prose leaves some jobs to other tools. Each item names one, says why in a line, 
 
 - **Not an editor.** The human's editor and the agent change the repository. So prose has no editing, no notes in the source and no review of changes. Discussion happens in the chat, and the prose says what the code means now ([lessons](lessons.md#build-only-what-gets-used)).
 - **Not a checker of meaning.** The one real drift found in use was about meaning, which no mechanical check catches. So there are no staleness checks, coverage percentages or LLM summaries ([lessons](lessons.md#draw-the-boundaries-first), [usage](usage.md#warnings)).
-- **Not something agents look up.** Agents don't go looking for a map or a skill. So the rules reach them through `AGENTS.md`, and the outline is named there, and pnpm's agent skills were ruled out ([lessons](lessons.md#build-only-what-gets-used)).
+- **Not something agents look up.** Agents don't go looking for a map or a skill. So the rules reach them through `AGENTS.md`, the outline is only a command, and pnpm's agent skills were ruled out ([lessons](lessons.md#build-only-what-gets-used)). No `AGENTS.md` copies the rules either, since a copy needs a check of its own to stay current.
 - **Not a new file format or a toolchain.** No `.ts.md`, no tangling and no compiler, which would break `tsc`, the language server, formatters and linters. `@prose` is a comment, like JSDoc, and the outline is plain Markdown, so every standard tool keeps working.
 - **Not a site generator or a host.** Navigation stops at the bar's links to the docs. A site with its own navigation and design needs a static site generator ([writing.md](writing.md#folders-and-docs)). Deploying, and each host's config, belong to the project ([lessons](lessons.md#build-only-what-gets-used), [usage.md](usage.md#build)).
 - **Not part of the app.** No dev route in the app's server, no build plugin and no custom dev tools. The renderer reads any repository without the app running ([lessons](lessons.md#build-only-what-gets-used)).

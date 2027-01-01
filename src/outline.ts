@@ -1,25 +1,20 @@
 /** @prose
  * # `prose outline`
  *
- * Writes `outline.md`, the repository as a tree with each file's summary, so an agent sees the
- * whole map in one read. `AGENTS.md` names it, and an agent opens the part for the folder it
- * works in. Docs, config and source are all in it, since a config file's summary says what it's
+ * Prints the repository as a tree with each file's summary, so whoever wants the whole map sees it
+ * in one read. Docs, config and source are all in it, since a config file's summary says what it's
  * for as much as a module's does.
  *
- * It's a copy of the summaries, so nobody edits it, and it's gitignored. `pnpm pr` and `pnpm gone`
- * write it, and `verify` only checks. A committed copy would conflict between two open pull
- * requests that each change a summary.
+ * It's printed when asked for and never written, so no copy of the summaries can go stale
+ * ([design](../docs/design.md#the-outline)).
  */
-import { writeFileSync } from "node:fs";
-import { dirname, join, posix } from "node:path";
+import { dirname, posix } from "node:path";
 import { fileToNode, isSource, projectFiles } from "./tree.js";
 import { unchecked } from "./warnings.js";
 
-export const OUTLINE = "outline.md";
-
 const HEAD = `# Outline
 
-Every file in this repository, with the first paragraph of its prose. \`prose outline\` writes it from the files, so change a summary there, not here.
+Every file in this repository, with the first paragraph of its prose.
 `;
 
 /** @prose
@@ -30,8 +25,8 @@ Every file in this repository, with the first paragraph of its prose. \`prose ou
  * the README has no line of its own. A file with no summary, like `LICENSE` or a lockfile, is
  * listed by name, so the tree is whole.
  */
-export function outline(root: string): { text: string; files: number } {
-  const all = projectFiles(root).filter((f) => f !== OUTLINE);
+export function outline(root: string): string {
+  const all = projectFiles(root);
   const skipped = unchecked(root, all);
   const files = all.filter((f) => !skipped.has(f));
   const listed = new Set(files);
@@ -50,14 +45,7 @@ export function outline(root: string): { text: string; files: number } {
     if (parts.length > 1 && parts.at(-1) === "README.md") continue;
     lines.push(line(parts.length - 1, parts.at(-1)!, summaryOf(root, file)));
   }
-  return { text: `${HEAD}\n${lines.join("\n")}\n`, files: files.length };
-}
-
-/** Writes `outline.md` at the root, and says how many files it holds. */
-export function writeOutline(root: string): number {
-  const { text, files } = outline(root);
-  writeFileSync(join(root, OUTLINE), text);
-  return files;
+  return `${HEAD}\n${lines.join("\n")}\n`;
 }
 
 function line(depth: number, name: string, about: string): string {
@@ -75,7 +63,7 @@ function summaryOf(root: string, file: string): string {
 /** @prose
  * # Links from the root
  *
- * A summary's relative links are written from its own file, and the outline sits at the root. So
+ * A summary's relative links are written from its own file, and the outline is read from the root. So
  * `[usage](usage.md)` in `docs/plan.md` becomes `[usage](docs/usage.md)`, and a bare `#anchor`
  * names its file. A link in inline code is rewritten too, which no summary has needed to avoid.
  */
