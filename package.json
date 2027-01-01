@@ -42,7 +42,7 @@
   },
   "devDependencies": {
     "@amitkaps/craftz": "0.44.0",
-    "@amitkaps/markz": "0.10.0",
+    "@amitkaps/markz": "0.11.0",
     "@playwright/test": "1.63.0",
     "@types/node": "26.6.12",
     "axe-core": "^4.14.1",
