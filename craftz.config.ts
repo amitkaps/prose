@@ -6,7 +6,7 @@
 export default {
   codeHealth: {
     complexity: { target: 20, over: { 20: 4, 40: 1 } },
-    functionLoc: { target: 50, over: { 50: 17, 100: 1 } },
+    functionLoc: { target: 50, over: { 50: 5 } },
     depth: { target: 4, over: { 4: 1 } },
     params: { target: 4, over: { 4: 3 } },
     fileLoc: { target: 300, over: { 300: 2 } },
