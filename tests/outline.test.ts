@@ -1,16 +1,16 @@
 /** @prose
  * # Outline tests
  *
- * What `prose outline` writes: the tree, each file's summary on its line, a folder's from its
+ * What `prose outline` prints: the tree, each file's summary on its line, a folder's from its
  * README, links made from the root, and what `.gitattributes` leaves out.
  */
 
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vite-plus/test";
-import { outline, writeOutline } from "../src/outline.js";
+import { outline } from "../src/outline.js";
 
 let root: string;
 afterEach(() => rmSync(root, { recursive: true, force: true }));
@@ -29,7 +29,7 @@ const tree = (text: string) => text.slice(text.indexOf("\n- ") + 1);
 
 describe("prose outline", () => {
   it("lists every file under its folder, with its summary", () => {
-    const { text, files } = outline(
+    const text = outline(
       project({
         "README.md": "# Demo\n\nA demo.\n",
         LICENSE: "MIT\n",
@@ -39,7 +39,6 @@ describe("prose outline", () => {
         "src/b.ts": "export const b = 2;\n",
       }),
     );
-    expect(files).toBe(6);
     expect(tree(text)).toBe(
       [
         "- LICENSE",
@@ -55,7 +54,7 @@ describe("prose outline", () => {
   });
 
   it("writes links from the root", () => {
-    const { text } = outline(
+    const text = outline(
       project({
         "docs/plan.md":
           "# Plan\n\nSee [usage](usage.md), [src](../src/), [below](#next) and [site](https://x.dev).\n",
@@ -66,16 +65,15 @@ describe("prose outline", () => {
     );
   });
 
-  it("leaves out what .gitattributes leaves out of check, and itself", () => {
+  it("leaves out what .gitattributes leaves out of check, and writes nothing", () => {
     const at = project({
       ".gitattributes": "tests/fixtures/** prose-unchecked\n",
       "tests/fixtures/x.md": "# X\n\nA fixture.\n",
       "tests/a.test.ts": "/** @prose\n * # A\n *\n * Tests.\n */\n",
     });
-    expect(writeOutline(at)).toBe(2);
-    expect(writeOutline(at)).toBe(2);
-    const text = readFileSync(join(at, "outline.md"), "utf8");
+    const text = outline(at);
+    expect(tree(text)).toContain("- tests/\n  - a.test.ts: Tests.");
     expect(text).not.toContain("fixture");
-    expect(text).not.toContain("- outline.md");
+    expect(existsSync(join(at, "outline.md"))).toBe(false);
   });
 });

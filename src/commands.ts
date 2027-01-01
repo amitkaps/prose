@@ -6,7 +6,7 @@
  * wrong, so CI can stop a merge ([warnings.ts](warnings.ts)). There's no config.
  *
  * `prose rules` prints the rules it checks for, from the docs this version shipped with
- * ([rules.ts](rules.ts)). `prose outline` writes the repository's map for agents
+ * ([rules.ts](rules.ts)). `prose outline` prints the repository's map
  * ([outline.ts](outline.ts)). `prose help` prints the commands from the same docs, where
  * each is stated once, and a test holds each command below to it.
  *
@@ -25,7 +25,7 @@ import { spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { markz, printHelp, printOne, printRules, write } from "@amitkaps/markz/rules";
-import { OUTLINE, writeOutline } from "./outline.js";
+import { outline } from "./outline.js";
 import { MORE, proseCommands, sets, short } from "./rules.js";
 import { projectFiles } from "./tree.js";
 import { formatWarning, type Warning } from "./place.js";
@@ -152,11 +152,10 @@ function helpCommand(argv: string[]): void {
   show(printed);
 }
 
-function outline(argv: string[]): void {
+function outlineCommand(argv: string[]): void {
   if (asksHelp(argv[0])) return show(help());
   const given = one(argv, "outline", "folder");
-  const files = writeOutline(resolve(given ?? "."));
-  process.stdout.write(`prose: ${count(files, "file")} in ${OUTLINE}\n`);
+  process.stdout.write(outline(resolve(given ?? ".")));
 }
 
 function rules(argv: string[]): void {
@@ -210,7 +209,7 @@ async function serveCommand({ dir, port, open }: Flags): Promise<void> {
 const ONE_ARGUMENT: Record<string, (argv: string[]) => void> = {
   style: () => void process.stdout.write(STYLE_MOVED),
   help: helpCommand,
-  outline,
+  outline: outlineCommand,
   rules,
 };
 

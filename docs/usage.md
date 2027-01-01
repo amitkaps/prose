@@ -145,15 +145,15 @@ Other forms look like a joined idea or an aside but aren't, so they aren't flagg
 - **A citation.** A parenthesis opens with a label, like `(grammar: link; brackets)`. Its colon and semicolon are part of it.
 - **An example or a gloss.** A parenthesis holds a run of short items, or is mostly inline code.
 
-## An outline for agents
+## An outline
 
-- [`prose outline [<dir>]`]{#outline}: writes `outline.md`, every file in the repository with its summary.
+- [`prose outline [<dir>]`]{#outline}: prints every file in the repository with its summary.
 
 ```sh
-pnpm prose outline   # writes outline.md at the root
+pnpm prose outline
 ```
 
-The outline is the repository as a tree, with the first paragraph of each file's prose, and a folder's from its `README.md`. It leaves out what `.gitattributes` marks `prose-unchecked`, like fixtures. An agent reads it to find its way, so have `AGENTS.md` name it and say to open the part for the folder it expects the code in. Importing it with `@outline.md` loads the whole map into every session, which cost 6k to 20k tokens and found no files sooner ([design](design.md#the-outline)). Put `outline.md` in `.gitignore`, and write it where the work is saved, like a `pr` and `gone` script, so two pull requests never conflict over a committed copy.
+The outline is the repository as a tree, with the first paragraph of each file's prose, and a folder's from its `README.md`. It leaves out what `.gitattributes` marks `prose-unchecked`, like fixtures. Nothing needs it, so run it when a whole map helps, like in a repository that's new to you ([design](design.md#the-outline)).
 
 ## Rules and help
 
@@ -189,7 +189,6 @@ The rules fall in four groups: where prose goes, how it reads, what it says, and
 
 - [**Every file.**]{#every-file} Every source file opens with a `@prose` comment, its summary. Add more wherever the reader needs the why, like a design choice or an edge that's easy to get wrong. Trivial declarations, types, constants and mechanical helpers don't need one. A paragraph written only to satisfy this rule is noise the human has to read. Folders have a `README.md`, except `.github/`, where GitHub would show it in place of the root's.
 - [**Every export.**]{#every-export} A library ships the comment above each export in its types, as that export's documentation. So give every export a comment, and a one-line JSDoc is enough. Put a section's prose above the declaration it describes.
-- [**Outline first.**]{#outline-first} Read `outline.md` before searching, to find your way. `prose outline` writes it, so run that when there's none. `grep -rL "@prose" src --include="*.ts"` lists files with no prose yet. Add an `--include` for each other language the project writes.
 
 ### How it reads
 
