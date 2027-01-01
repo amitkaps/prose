@@ -29,7 +29,7 @@ import { outline } from "./outline.js";
 import { MORE, proseCommands, sets, short } from "./rules.js";
 import { projectFiles } from "./tree.js";
 import { formatWarning, type Warning } from "./place.js";
-import { checkedCount, contentWarnings, type WarningCode } from "./warnings.js";
+import { checkedCount, contentWarnings, unchecked, type WarningCode } from "./warnings.js";
 
 const help = (): string => printHelp(proseCommands())!;
 
@@ -80,8 +80,8 @@ const STYLE_MOVED = "prose: style is part of `prose check` now, which fails on w
 
 /** How many files a command read, and how many `.gitattributes` left out, so a skip is never
  *  silent. */
-function readCount(root: string, files: string[], verb: string): string {
-  const { checked, left } = checkedCount(root, files);
+function readCount(root: string, files: string[], skipped: Set<string>, verb: string): string {
+  const { checked, left } = checkedCount(root, files, skipped);
   return `${count(checked, "file")} ${verb}${left ? `, ${left} left out by .gitattributes` : ""}`;
 }
 
@@ -181,9 +181,10 @@ async function buildCommand({ dir, out }: Flags): Promise<void> {
 function check({ dir }: Flags): void {
   const root = resolve(dir);
   const files = projectFiles(root);
-  const warnings = contentWarnings(root, files);
+  const skipped = unchecked(root, files);
+  const warnings = contentWarnings(root, files, skipped);
   warnings.forEach(report);
-  const read = readCount(root, files, "checked");
+  const read = readCount(root, files, skipped, "checked");
   if (!warnings.length) return void process.stdout.write(`prose: ${read}\n`);
   // A folder's warning, like a missing README, is on its path with a trailing slash.
   const paths = [...new Set(warnings.map((w) => w.path))];
